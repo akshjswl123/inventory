@@ -8,6 +8,10 @@ const { spawn } = require('child_process');
 const {
     saveOrder,
     loadOrderByBillNo,
+    listOrdersByDate,
+    listInventoryOutByDate,
+    loadInventoryOutById,
+    deleteInventoryOutById,
     saveInventoryOut,
     saveRecipe,
     saveDishes,
@@ -26,6 +30,7 @@ const {
     waitForDb,
     runSeedData,
     getDbInfo,
+    checkDbConnection,
     recreateDatabaseFromDump,
     loadRecipeByDish,
     loadRecipeByDishcode,
@@ -46,6 +51,12 @@ const {
 const { excelBufferToCsv } = require('./excelToCsv');
 const { registerStockBaselinesPageRoutes } = require('./stock_baselines_page_api');
 const { registerKitchenStockBaselinesPageRoutes } = require('./kitchen_stock_baselines_page_api');
+const { registerSavedSqlAnalysesPageRoutes } = require('./saved_sql_analyses_page_api');
+const { registerPetpoojaExpensesPageRoutes } = require('./petpooja_expenses_page_api');
+const { registerPetpoojaExecutiveSummaryPageRoutes } = require('./petpooja_executive_summary_page_api');
+const {
+    registerKitchenStockProcessedBaselinesPageRoutes
+} = require('./kitchen_stock_processed_baselines_page_api');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -67,6 +78,11 @@ app.use((req, res, next) => {
 });
 
 app.get('/query.html', (req, res) => res.redirect(301, '/recreateFromPgDump.html'));
+app.get('/sql_creator.html', (req, res) => res.redirect(301, '/analysis_creator.html'));
+app.get('/sql_creator.js', (req, res) => {
+    res.type('application/javascript');
+    res.sendFile(path.join(__dirname, 'analysis_creator.js'));
+});
 
 /*
  * POST /excelToCsv — raw .xlsx/.xls body; optional ?sheet=WorksheetName
@@ -103,6 +119,10 @@ app.use(express.static(path.join(__dirname))); // serves index.html, excelToCSV.
 
 registerStockBaselinesPageRoutes(app);
 registerKitchenStockBaselinesPageRoutes(app);
+registerSavedSqlAnalysesPageRoutes(app);
+registerPetpoojaExpensesPageRoutes(app);
+registerPetpoojaExecutiveSummaryPageRoutes(app);
+registerKitchenStockProcessedBaselinesPageRoutes(app);
 
 /*
  * POST /api/orders
@@ -121,6 +141,24 @@ app.post('/api/orders', async (req, res) => {
         res.status(201).json({ ...result, message: result.updated ? 'Order updated' : 'Order saved' });
     } catch (err) {
         console.error('POST /api/orders error:', err);
+        res.status(500).json({ error: 'Database error', detail: err.message });
+    }
+});
+
+/*
+ * GET /api/orders?dt=YYYY-MM-DD&vendor=… (vendor optional)
+ */
+app.get('/api/orders', async (req, res) => {
+    const dt = req.query.dt;
+    const vendor = req.query.vendor;
+    if (!dt || !String(dt).trim()) {
+        return res.status(400).json({ error: 'dt is required' });
+    }
+    try {
+        const records = await listOrdersByDate(dt, vendor);
+        res.json({ records, count: records.length });
+    } catch (err) {
+        console.error('GET /api/orders error:', err);
         res.status(500).json({ error: 'Database error', detail: err.message });
     }
 });
@@ -147,7 +185,59 @@ app.get('/api/orders/by-bill', async (req, res) => {
 });
 
 /*
- * POST /api/inventory-out
+ * GET /api/inventory-out?dt=YYYY-MM-DD&category=… (category optional)
+ */
+app.get('/api/inventory-out', async (req, res) => {
+    const dt = req.query.dt;
+    const category = req.query.category;
+    if (!dt || !String(dt).trim()) {
+        return res.status(400).json({ error: 'dt is required' });
+    }
+    try {
+        const records = await listInventoryOutByDate(dt, category);
+        res.json({ records, count: records.length });
+    } catch (err) {
+        console.error('GET /api/inventory-out error:', err);
+        res.status(500).json({ error: 'Database error', detail: err.message });
+    }
+});
+
+/*
+ * GET /api/inventory-out/:id
+ */
+app.get('/api/inventory-out/:id', async (req, res) => {
+    const id = req.params.id;
+    try {
+        const record = await loadInventoryOutById(id);
+        if (!record) {
+            return res.status(404).json({ error: 'Inventory out record not found' });
+        }
+        res.json(record);
+    } catch (err) {
+        console.error('GET /api/inventory-out/:id error:', err);
+        res.status(500).json({ error: 'Database error', detail: err.message });
+    }
+});
+
+/*
+ * DELETE /api/inventory-out/:id — remove issuance (cascade line items)
+ */
+app.delete('/api/inventory-out/:id', async (req, res) => {
+    const id = req.params.id;
+    try {
+        const result = await deleteInventoryOutById(id);
+        if (!result) {
+            return res.status(404).json({ error: 'Inventory out record not found' });
+        }
+        res.json({ ...result, message: 'Inventory Out deleted' });
+    } catch (err) {
+        console.error('DELETE /api/inventory-out/:id error:', err);
+        res.status(500).json({ error: 'Database error', detail: err.message });
+    }
+});
+
+/*
+ * POST /api/inventory-out — insert, or update when inventoryOutId is set
  */
 app.post('/api/inventory-out', async (req, res) => {
     const { category, dt, items = [] } = req.body;
@@ -159,11 +249,16 @@ app.post('/api/inventory-out', async (req, res) => {
     }
 
     try {
-        const { id } = await saveInventoryOut(req.body);
-        res.status(201).json({ id, message: 'Inventory Out saved' });
+        const result = await saveInventoryOut(req.body);
+        const status = result.updated ? 200 : 201;
+        res.status(status).json({
+            ...result,
+            message: result.updated ? 'Inventory Out updated' : 'Inventory Out saved'
+        });
     } catch (err) {
         console.error('POST /api/inventory-out error:', err);
-        res.status(500).json({ error: 'Database error', detail: err.message });
+        const status = String(err.message || '').includes('not found') ? 404 : 500;
+        res.status(status).json({ error: status === 404 ? err.message : 'Database error', detail: err.message });
     }
 });
 
@@ -619,6 +714,15 @@ app.get('/api/pgdump', (req, res) => {
 
 app.get('/api/db-info', (req, res) => {
     res.json(getDbInfo());
+});
+
+app.get('/api/db-health', async (req, res) => {
+    try {
+        const info = await checkDbConnection();
+        res.json(info);
+    } catch (err) {
+        res.status(503).json({ ok: false, error: err.message, ...getDbInfo() });
+    }
 });
 
 /*

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fix raw material cost by bill</title>
+  <style>
+    :root { --primary: #0d6efd; --border: #dee2e6; --ok: #198754; --danger: #dc3545; --warn: #fff3cd; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f6f7f9;
+      color: #222;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 10px;
+    }
+    .field label { display: block; font-size: 12px; color: #555; margin-bottom: 4px; }
+    .field input[type="text"],
+    .field input[type="date"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; min-width: 120px; }
+    .checkline { font-size: 13px; display: flex; align-items: center; gap: 6px; margin: 0; padding-bottom: 6px; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.plain { background: #f8f9fa; }
+    #statusMsg { font-size: 12px; color: #666; }
+    #statusMsg.err { color: var(--danger); }
+    #statusMsg.ok { color: var(--ok); }
+    .query-result-wrap {
+      width: 100%;
+      overflow: auto;
+      max-height: 65vh;
+      border: 1px solid #ddd;
+      margin-top: 8px;
+    }
+    #resultTable { border-collapse: collapse; width: 100%; margin: 0; font-size: 12px; min-width: 100%; }
+    #resultTable th, #resultTable td { border: 1px solid #ddd; padding: 5px 6px; vertical-align: top; }
+    #resultTable th { background: #f0f0f0; text-align: left; position: sticky; top: 0; z-index: 1; }
+    #resultTable tr.row-problem td { background: #fff8f8; }
+    #resultTable a.fix-link { font-weight: 600; white-space: nowrap; }
+    #resultError.is-err {
+      display: block;
+      background: #fff0f0;
+      border: 1px solid var(--danger);
+      color: #b02a37;
+      padding: 10px;
+      border-radius: 5px;
+      white-space: pre-wrap;
+      margin-top: 10px;
+    }
+    #exportCsvBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fix raw material cost by bill</h1>
+  <p class="sub">
+    Purchase lines with scoop and rate detail.
+    Use <strong>Fix bill</strong> (opens Inventory In in a new tab) — correct scoop/qty, then <strong>Save to DB</strong>.
+    Latest bill date wins as the active rate after you save.
+    <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <p class="sub" style="margin-top:0;">
+      SQL: <code>scripts/useful_queries/raw_materials_cost_line_detail.sql</code>
+    </p>
+    <div class="bar">
+      <div class="field">
+        <label for="filterBillno">Bill no (optional)</label>
+        <input type="text" id="filterBillno" placeholder="e.g. 7013" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="filterPgno">pgNo (optional)</label>
+        <input type="text" id="filterPgno" placeholder="e.g. 1" autocomplete="off" />
+      </div>
+      <label class="checkline">
+        <input type="checkbox" id="filterActiveOnly" />
+        Active lines only
+      </label>
+      <label class="checkline">
+        <input type="checkbox" id="filterProblemsOnly" checked />
+        Likely problems only
+      </label>
+      <button type="button" class="primary" id="runBtn">Run</button>
+      <button type="button" class="plain" id="exportCsvBtn" disabled>Export CSV</button>
+    </div>
+    <p id="statusMsg"></p>
+    <div class="query-result-wrap"><table id="resultTable"></table></div>
+    <div id="resultError" style="display:none;"></div>
+  </div>
+</div>
+<script src="saved_sql_analyses_client.js"></script>
+<script src="rmc_bill_review.js"></script>
+</body>
+</html>

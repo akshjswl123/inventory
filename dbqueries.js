@@ -7,17 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const { buildDefaultScoopConfigRows } = require('./scoopUnitDefaultsBuilder');
-
-function dbEnv() {
-    return {
-        host: process.env.PGHOST || 'localhost',
-        port: Number(process.env.PGPORT) || 5432,
-        database: process.env.PGDATABASE || 'poc',
-        user: process.env.PGUSER || 'poc',
-        password: process.env.PGPASSWORD || 'poc_secret',
-        maintenanceDatabase: process.env.PGMAINTDATABASE || 'postgres'
-    };
-}
+const { dbEnv, createPoolConfig, sslOptionsFromEnv } = require('./pgPoolConfig');
 
 function assertSafeDbName(name) {
     if (!name || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
@@ -27,25 +17,32 @@ function assertSafeDbName(name) {
 }
 
 function createPool() {
-    const cfg = dbEnv();
-    return new Pool({
-        host: cfg.host,
-        port: cfg.port,
-        database: cfg.database,
-        user: cfg.user,
-        password: cfg.password
-    });
+    return new Pool(createPoolConfig());
 }
 
 let pool = createPool();
 
 function getDbInfo() {
     const cfg = dbEnv();
+    const ssl = sslOptionsFromEnv();
     return {
         host: cfg.host,
         port: cfg.port,
         database: cfg.database,
-        user: cfg.user
+        user: cfg.user,
+        ssl: Boolean(ssl)
+    };
+}
+
+/** SELECT 1 — for health checks / Neon connectivity */
+async function checkDbConnection() {
+    const res = await pool.query('SELECT current_database() AS db, current_user AS usr, 1 AS ok');
+    const row = res.rows[0] || {};
+    return {
+        ok: true,
+        database: row.db,
+        user: row.usr,
+        ...getDbInfo()
     };
 }
 
@@ -395,6 +392,49 @@ async function loadOrderByBillNo(billNo, dt) {
     };
 }
 
+async function listOrdersByDate(dt, vendor) {
+    const dtTrim = dt != null && String(dt).trim() !== '' ? String(dt).trim() : null;
+    if (!dtTrim) {
+        throw new Error('dt is required');
+    }
+    const vendorTrim =
+        vendor != null && String(vendor).trim() !== '' ? String(vendor).trim() : null;
+
+    const res = await pool.query(
+        `
+        SELECT
+            o.id,
+            o.vendor,
+            o.dt,
+            o.billno,
+            o.billtotal,
+            o.billcomments,
+            o.created_at,
+            COUNT(oi.id)::int AS line_count
+        FROM public.orders o
+        LEFT JOIN public.order_items oi ON oi.order_id = o.id
+        WHERE o.dt = $1::date
+          AND (
+              $2::text IS NULL
+              OR TRIM(o.vendor) ILIKE TRIM($2)
+          )
+        GROUP BY o.id
+        ORDER BY o.id DESC
+        `,
+        [dtTrim, vendorTrim]
+    );
+
+    return res.rows.map((r) => ({
+        id: r.id,
+        vendor: r.vendor,
+        dt: orderDateToIso(r.dt),
+        billNo: r.billno,
+        billTotal: r.billtotal != null ? Number(r.billtotal) : null,
+        billComments: r.billcomments,
+        lineCount: r.line_count,
+        createdAt: r.created_at
+    }));
+}
 
 /**
  * Compute raw_materials_cost rows for one order (same logic as insert).
@@ -652,35 +692,182 @@ async function upsertRawMaterialsCostForOrder(client, orderId) {
     };
 }
 
+async function listInventoryOutByDate(dt, category) {
+    const dtTrim = dt != null && String(dt).trim() !== '' ? String(dt).trim() : null;
+    if (!dtTrim) {
+        throw new Error('dt is required');
+    }
+    const catTrim =
+        category != null && String(category).trim() !== '' ? String(category).trim() : null;
+
+    const res = await pool.query(
+        `
+        SELECT
+            io.id,
+            io.category,
+            io.dt,
+            io.tm,
+            io.totalqty,
+            io.commontag,
+            io.created_at,
+            COUNT(ioi.id)::int AS line_count
+        FROM public.inventory_out io
+        LEFT JOIN public.inventory_out_items ioi ON ioi.inventory_out_id = io.id
+        WHERE io.dt = $1::date
+          AND (
+              $2::text IS NULL
+              OR TRIM(io.category) ILIKE TRIM($2)
+          )
+        GROUP BY io.id
+        ORDER BY io.id DESC
+        `,
+        [dtTrim, catTrim]
+    );
+
+    return res.rows.map((r) => ({
+        id: r.id,
+        category: r.category,
+        dt: orderDateToIso(r.dt),
+        tm: r.tm,
+        totalQty: r.totalqty != null ? Number(r.totalqty) : 0,
+        commonTag: r.commontag,
+        lineCount: r.line_count,
+        createdAt: r.created_at
+    }));
+}
+
+async function loadInventoryOutById(id) {
+    const outId = Number(id);
+    if (!Number.isFinite(outId) || outId <= 0) {
+        throw new Error('Invalid inventory out id');
+    }
+
+    const headerRes = await pool.query(
+        `SELECT id, category, dt, tm, issuedto, commontag, totalqty
+         FROM public.inventory_out
+         WHERE id = $1`,
+        [outId]
+    );
+    if (!headerRes.rows.length) {
+        return null;
+    }
+
+    const h = headerRes.rows[0];
+    const itemsRes = await pool.query(
+        `SELECT itemname, pgno, scoop_out, qty, comments
+         FROM public.inventory_out_items
+         WHERE inventory_out_id = $1
+         ORDER BY id`,
+        [outId]
+    );
+
+    return {
+        id: h.id,
+        category: h.category,
+        dt: orderDateToIso(h.dt),
+        tm: h.tm,
+        issuedTo: h.issuedto,
+        commonTag: h.commontag,
+        totalQty: h.totalqty != null ? Number(h.totalqty) : 0,
+        items: itemsRes.rows.map((r) => ({
+            itemname: r.itemname,
+            pgNo: r.pgno,
+            scoopOut: r.scoop_out,
+            qty: r.qty,
+            comments: r.comments
+        }))
+    };
+}
+
+async function deleteInventoryOutById(id) {
+    const outId = Number(id);
+    if (!Number.isFinite(outId) || outId <= 0) {
+        throw new Error('Invalid inventory out id');
+    }
+    const res = await pool.query(
+        `DELETE FROM public.inventory_out WHERE id = $1 RETURNING id`,
+        [outId]
+    );
+    if (!res.rows.length) {
+        return null;
+    }
+    return { id: res.rows[0].id };
+}
+
 async function saveInventoryOut(data) {
     const client = await pool.connect();
 
     try {
         await client.query('BEGIN');
 
-        // 1. Insert inventory_out header
-        const headerQuery = `
-            INSERT INTO inventory_out
-                (category, dt, tm, issuedTo, commonTag, totalQty)
-            VALUES
-                ($1, $2, $3, $4, $5, $6)
-            RETURNING id
-        `;
+        const updateIdRaw = data.inventoryOutId;
+        const updateId =
+            updateIdRaw != null && String(updateIdRaw).trim() !== ''
+                ? Number(updateIdRaw)
+                : null;
 
-        const headerResult = await client.query(headerQuery, [
-            data.category,
-            data.dt,
-            data.tm || null,
-            data.issuedTo || '',
-            data.commonTag || '',
-            data.totalQty ?? 0
-        ]);
+        let inventoryOutId;
+        let created = true;
 
-        const inventoryOutId = headerResult.rows[0].id;
+        if (updateId != null && Number.isFinite(updateId) && updateId > 0) {
+            const exists = await client.query(
+                `SELECT id FROM public.inventory_out WHERE id = $1`,
+                [updateId]
+            );
+            if (!exists.rows.length) {
+                throw new Error(`Inventory out #${updateId} not found`);
+            }
 
-        // 2. Insert all items
+            await client.query(
+                `UPDATE public.inventory_out
+                 SET category = $1,
+                     dt = $2::date,
+                     tm = $3,
+                     issuedto = $4,
+                     commontag = $5,
+                     totalqty = $6
+                 WHERE id = $7`,
+                [
+                    data.category,
+                    data.dt,
+                    data.tm || null,
+                    data.issuedTo || '',
+                    data.commonTag || '',
+                    data.totalQty ?? 0,
+                    updateId
+                ]
+            );
+
+            await client.query(
+                `DELETE FROM public.inventory_out_items WHERE inventory_out_id = $1`,
+                [updateId]
+            );
+
+            inventoryOutId = updateId;
+            created = false;
+        } else {
+            const headerResult = await client.query(
+                `
+                INSERT INTO public.inventory_out
+                    (category, dt, tm, issuedto, commontag, totalqty)
+                VALUES
+                    ($1, $2::date, $3, $4, $5, $6)
+                RETURNING id
+                `,
+                [
+                    data.category,
+                    data.dt,
+                    data.tm || null,
+                    data.issuedTo || '',
+                    data.commonTag || '',
+                    data.totalQty ?? 0
+                ]
+            );
+            inventoryOutId = headerResult.rows[0].id;
+        }
+
         const itemQuery = `
-            INSERT INTO inventory_out_items
+            INSERT INTO public.inventory_out_items
                 (inventory_out_id, itemname, pgno, scoop_out, qty, comments)
             VALUES
                 ($1, $2, $3, $4, $5, $6)
@@ -697,13 +884,13 @@ async function saveInventoryOut(data) {
             ]);
         }
 
-        // 3. Commit everything together
         await client.query('COMMIT');
 
         return {
-            id: inventoryOutId
+            id: inventoryOutId,
+            created,
+            updated: !created
         };
-
     } catch (err) {
         await client.query('ROLLBACK');
         throw err;
@@ -1816,6 +2003,10 @@ async function listRawMaterialsStorage() {
 module.exports = {
     saveOrder,
     loadOrderByBillNo,
+    listOrdersByDate,
+    listInventoryOutByDate,
+    loadInventoryOutById,
+    deleteInventoryOutById,
     saveInventoryOut,
     saveRecipe,
     saveDishes,
@@ -1834,6 +2025,7 @@ module.exports = {
     waitForDb,
     runSeedData,
     getDbInfo,
+    checkDbConnection,
     recreateDatabaseFromDump,
     loadRecipeByDish,
     loadRecipeByDishcode,

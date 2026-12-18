@@ -763,6 +763,46 @@ function populateOutRow(tr, row) {
   return true;
 }
 
+function applyInventoryOutToForm(record) {
+  if (!record) return { ok: false, skipped: 0 };
+
+  document.getElementById("outBody").innerHTML = "";
+
+  if (record.category) document.getElementById("outCategory").value = record.category;
+  if (record.dt) document.getElementById("outDt").value = String(record.dt).slice(0, 10);
+  document.getElementById("outTm").value = record.tm || "";
+  if (typeof onOutCategoryChange === "function") onOutCategoryChange();
+
+  const totalCmt = record.commonTag || record.commontag || "";
+  if (totalCmt && document.getElementById("outTotalCmt")) {
+    document.getElementById("outTotalCmt").value = totalCmt;
+  } else if (document.getElementById("outTotalCmt")) {
+    document.getElementById("outTotalCmt").value = "";
+  }
+
+  const items = record.items || [];
+  let skipped = 0;
+  items.forEach(item => {
+    addOutRow();
+    const tr = document.querySelector("#outBody tr:last-child");
+    const row = {
+      itemname: item.itemname,
+      pgno: item.pgNo || item.pgno,
+      scoop_out: item.scoopOut || item.scoop_out,
+      qty: item.qty != null && item.qty !== "" ? item.qty : "",
+      comments: item.comments || ""
+    };
+    if (!populateOutRow(tr, row)) {
+      tr.remove();
+      skipped++;
+    }
+  });
+
+  if (!document.querySelectorAll("#outBody tr").length) addOutRow();
+  refreshOut();
+  return { ok: true, skipped };
+}
+
 function importOutCSV() {
   pickCsvFile(text => {
     const parsed = parseCsvText(text);
@@ -774,6 +814,7 @@ function importOutCSV() {
       return;
     }
 
+    window.outSourceInventoryOutId = null;
     document.getElementById("outBody").innerHTML = "";
 
     let category = "", dt = "", time = "";
@@ -1390,6 +1431,7 @@ window.Csv = {
   importInCSV,
   applyOrderToInForm,
   exportOutCSV,
+  applyInventoryOutToForm,
   importOutCSV,
   exportRecipeCSV,
   importRecipeCSV,

@@ -1,0 +1,54 @@
+patch_group,dish_code,item_name,reference_cost_inr,costing_method,basis_for_shareholders,source_script
+41 Full 400g,D025-F,CHILLY GARLIC NOODLES (FULL),42.6626,Recipe scaled to 400g,Base D025 recipe cost divided by recipe grams then multiplied by 400g full portion,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D027-F,HAKKA NOODLES (FULL),44.3138,Recipe scaled to 400g,Base D027 @ 315g recipe → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D031-F,MANCHURIAN NOODLES (FULL),76.0361,Recipe scaled to 400g,Base D031 @ 215g → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D034-F,VEG FRIED RICE (FULL),36.0964,Recipe scaled to 400g,Base D034 @ 415g → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D035-F,SCHEZWAN FRIED RICE (FULL),38.5352,Recipe scaled to 400g,Base D035 @ 355g → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D036-F,PANEER FRIED RICE (FULL),44.1690,Recipe scaled to 400g,Base D036 @ 355g → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+41 Full 400g,D037-F,MANCHURIAN FRIED RICE (FULL),63.1781,Recipe scaled to 400g,Base D037 @ 355g → ₹/g × 400g,41_dish_full_variants_dish_cost_400gm.sql
+42 Combo,D9002,Chole Kulche + Tawa Pulao + Raita,73.6775,Sum of components,Chole kulche + tawa pulao + mix raita (D001+D095+D085),42_dish_cost_combo_D9002_chole_kulche_tawa_pulao_raita.sql
+43 Derived,D108,Fast Track Mini Meal,46.9211,Derived thali,Naan paratha plus 100g portions of veg dal and rice from published costs,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D078,Garlic Butter Naan,6.8067,Derived,Butter naan plus 5g butter at recipe butter rate,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D133,Kit Kat Shake,87.1096,Copy similar dish,Same cost as Kitkat shake menu code D191,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D028,Paneer Noodles,36.4971,Derived,Hakka noodles plus 5g paneer at recipe paneer rate,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D168,Paneer Punjabi Rice Bowl,48.9907,Derived bowl,Weighted curry portion D045 plus rice portion D091 for bowl sizes,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D9023,Paneer Kofta,51.1497,Proxy,Used veg kofta D054 cost until paneer kofta recipe published,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D065,Roasted Papad,8.0000,Manual fixed,Fixed ₹8 not from automated recipe walk,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D055,Mushroom Masala,57.5343,Proxy,Same food cost as Kadhai Paneer D040 for item report,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D9021,Paneer Cheese Masala,57.5343,Proxy,Same as Kadhai Paneer D040,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D9019,Palak Paneer,32.4683,Copy similar dish,Matches Lehsuni Paneer D046 at time of patch,43_item_report_derived_dish_cost_apply.sql
+43 Derived,D9007,Corn Palak,32.4683,Copy similar dish,Matches D046 at time of patch,43_item_report_derived_dish_cost_apply.sql
+44 Combo POS,D9034,Chilly Paneer + Veg Fried Rice,80.1500,Sum of components,Chilly paneer D013 plus veg fried rice D034,44_item_report_combo_pos_aliases.sql
+44 Combo POS,D016,GOBI MANCHURIAN,71.3812,Copy similar dish,Same as veg manchurian D011 different POS name,44_item_report_combo_pos_aliases.sql
+44 Combo POS,D9035,Paneer Crispy,140.3814,Derived,Crispy veg D010 plus 200g paneer at recipe rate,44_item_report_combo_pos_aliases.sql
+45 Proxy,D116,Mexican Loaded Cheese Nachos,47.7000,Proxy,Cheese fries D113 as nearest comparable,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D9022,Paneer Do Pyaza,57.5343,Proxy,Kadhai paneer D040,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D9001,Chola Mashal Salad,45.0000,Proxy,Green salad D081,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D087,Butter Milk,13.0000,Copy similar dish,Lemon soda D088,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D118,Classic Hot Coffee,39.3000,Copy similar dish,Cold coffee D127,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D119,Cappuccino,39.3000,Copy similar dish,Cold coffee D127,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D089,SOFT DRINK,17.5000,Copy similar dish,Bottled soft drink D125,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D121,Peach Iced Tea,13.0000,Copy similar dish,Lemon soda D088,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D066,FRIED PAPAD,8.0000,Copy similar dish,Roasted papad D065,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D9013,Half Dal Tadka,15.0566,Half portion,50% of dal tadka D063,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D9016,Jeera Rice Half,9.3600,Half portion,50% of jeera rice D092,45_item_report_zero_dishcost_proxy_patch.sql
+45 Proxy,D9029,Steam Rice Half,7.8000,Half portion,50% of steam rice D091,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9003,Classic Lassi,15.0000,Manual placeholder,Light beverage estimate pending recipe,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9005,Container 1,5.0000,Manual placeholder,Packaging charge,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9006,Container 2,10.0000,Manual placeholder,Packaging charge,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9025,Red Bull,50.0000,Manual placeholder,Until purchase invoice rate loaded,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9027,Small Water,5.0000,Manual placeholder,Bottled water estimate,45_item_report_zero_dishcost_proxy_patch.sql
+45 Manual,D9033,Water Bottle,8.0000,Manual placeholder,Bottled water estimate,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D057,Aloo Gobi LEHSUNI,,POS name fix,Uses existing D057 recipe cost; POS name linked for report,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D032,COCKTAIL RICE,,POS name fix,Uses existing D032 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D025,Chili Garlic Noodles,,POS name fix,Uses existing D025 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D060,DAL KOLHAPURI,,POS name fix,Uses existing D060 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D104,Ice Cream Mango,33.8500,POS name fix,Ice cream scoop D104; removed blank dishcode rows,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D052,KUMBH KADHAI,,POS name fix,Uses existing D052 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D055,MUSHROOM DO PYAZA,57.5343,POS name fix,Uses D055 cost (aligned with script 43 proxy),45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D037,Manchurian Bowl (Fried Rice),,POS name fix,Uses existing D037 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D031,Manchurian Bowl (Noodles),,POS name fix,Uses existing D031 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D039,Paneer Bhurji,,POS name fix,Uses existing D039 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D167,Paneer Butter Masala Rice Bowl,,POS name fix,Uses existing D167 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D042,Paneer Khurchan,,POS name fix,Uses existing D042 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql
+45 Menu alias,D067,Roasted Masala Papad,,POS name fix,Uses existing D067 recipe cost,45_item_report_zero_dishcost_proxy_patch.sql

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>analysis</title>
+  <style>
+    :root { --primary: #0d6efd; --border: #dee2e6; --ok: #198754; --danger: #dc3545; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f6f7f9;
+      color: #222;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1250px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.plain { background: #f8f9fa; }
+    #analysisButtons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .analysis-btn {
+      background: #e9ecef;
+      border-color: #ced4da;
+      font-weight: 600;
+    }
+    .analysis-btn:hover { background: #e7f1ff; border-color: #9ec5fe; }
+    .analysis-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    #analysisMsg { font-size: 12px; color: #666; }
+    #analysisMsg.ok { color: var(--ok); }
+    #analysisMsg.err { color: var(--danger); }
+    .empty { color: #888; font-size: 13px; margin: 0; }
+    .empty a { color: var(--primary); }
+    #activeTitle { margin: 0 0 6px; font-size: 1.1rem; }
+    #activeDescription { margin: 0 0 10px; font-size: 13px; color: #555; }
+    #queryBlock { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+    #queryBlock h3 { margin: 0 0 8px; font-size: 13px; color: #444; font-weight: 600; }
+    #activeSql {
+      display: block;
+      background: #20232a;
+      color: #e6e6e6;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    #exportCsvBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .query-result-wrap {
+      width: 100%;
+      overflow: auto;
+      max-height: 500px;
+      border: 1px solid #ddd;
+      margin-top: 8px;
+    }
+    #resultTable { border-collapse: collapse; width: 100%; margin: 0; font-size: 13px; min-width: 100%; }
+    #resultTable th, #resultTable td { border: 1px solid #ddd; padding: 6px; }
+    #resultTable th { background: #f0f0f0; text-align: left; position: sticky; top: 0; }
+    #resultMeta { font-size: 12px; color: #666; margin: 8px 0 0; }
+    #resultError.is-err {
+      display: block;
+      background: #fff0f0;
+      border: 1px solid var(--danger);
+      color: #b02a37;
+      padding: 10px;
+      border-radius: 5px;
+      white-space: pre-wrap;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>analysis</h1>
+  <p class="sub">
+  Run saved analyses from <code>saved_sql_analyses</code>.
+  <a href="analysis_creator.html">Analysis creator</a> · <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <button type="button" class="plain" id="reloadBtn">Reload list</button>
+      <span id="analysisMsg"></span>
+    </div>
+    <div id="analysisButtons"><p class="empty">Loading…</p></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <h2 id="activeTitle"></h2>
+    <p id="activeDescription"></p>
+    <div class="toolbar">
+      <button type="button" class="plain" id="exportCsvBtn" disabled>Export CSV</button>
+    </div>
+    <div class="query-result-wrap"><table id="resultTable"></table></div>
+    <p id="resultMeta"></p>
+    <div id="resultError" style="display:none;"></div>
+    <div id="queryBlock">
+      <h3>SQL</h3>
+      <pre id="activeSql"></pre>
+    </div>
+  </div>
+</div>
+<script src="saved_sql_analyses_client.js"></script>
+<script src="analysis.js"></script>
+</body>
+</html>

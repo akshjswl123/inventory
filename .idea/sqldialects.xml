@@ -44,15 +44,30 @@
     <file url="file://$PROJECT_DIR$/scripts/35_clear_raw_materials_unused_comments.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/36_raw_materials_destination_unit.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/37_raw_materials_storage.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/38_dish_full_variants_F.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/38_stock_baselines.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/39_raw_materials_default_scoop.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/40_kitchen_stock_baselines.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/41_dish_full_variants_dish_cost_400gm.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/42_dish_cost_combo_D9002_chole_kulche_tawa_pulao_raita.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/43_item_report_derived_dish_cost_apply.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/43_item_report_dish_cost_patches.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/44_item_report_combo_pos_aliases.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/45_item_report_zero_dishcost_proxy_patch.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/46_saved_sql_analyses.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/47_petpooja_expenses.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/48_petpooja_executive_summary.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/49_kitchen_stock_processed_baselines.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/50_raw_materials_direct_sale.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/align_dinein_online_display_from_item_report.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/backfill_dinein_menu_dishcode.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/dish_scoops_seed.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/fix_pizza_online_display_brackets.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/initail_raw_materail_cost_billno_reciepe.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/itemReportSummary.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/menu_price_estimator_shared_to_zomato.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/petpooja_menu_29_10.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/petpooja_menu_3_dec.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/raw_materials_custom_scoops_seed.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/raw_materials_seed.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/raw_materials_v2_delta_seed.sql" dialect="GenericSQL" />
@@ -61,6 +76,8 @@
     <file url="file://$PROJECT_DIR$/scripts/update_dinein_menu_prices_from_basemenu.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/RAW_MATERIALS_COST_SELECT_BASEVERSION.SQL" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/add_dishes_to_menu_category_by_name.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/baseline_stock_value.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/closing_stock_value_as_of.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/compare_dish_cost_vs_menu_cost_excel.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/compare_staging_vs_after_ersion.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/current_stock_by_pgno.sql" dialect="GenericSQL" />
@@ -71,13 +88,20 @@
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/dish_cost_staging_clean.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/insert_dishcodepetpoojaId_D9000_review.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/insert_dishes_D9000_review.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/item_report_derived_dish_cost_calculations.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/item_report_unresolved_dishcode.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/item_report_zomato_gaps_16_22.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/item_versions_dish_recipe_and_cost.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/menu_engineering_by_category.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/menu_price_estimator_matched_staging_check.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/menu_price_estimator_staging_rmc_line_check.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/preview_backfill_dinein_menu_dishcode.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_cost_insert_from_orders.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_cost_latest.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_cost_line_detail.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_cost_select.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_cost_table_select.sql" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/scripts/useful_queries/raw_materials_rate_diff_recipe_vs_rmc.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/receipe_portion.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/recipe_cost_no_processed.sql" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/scripts/useful_queries/recipe_cost_per_portion.sql" dialect="GenericSQL" />

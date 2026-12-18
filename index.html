@@ -127,6 +127,15 @@
       font-size: 12px; background: #f1f3f5; border-top: 2px solid #adb5bd;
     }
     #itemReportAnalysisTable tfoot td { font-weight: 600; }
+    #outDbListTable tbody tr.out-db-row { cursor: pointer; }
+    #outDbListTable tbody tr.out-db-row:hover td { background: #e7f1ff; }
+    #outDbListTable tbody tr.out-db-row-selected td { background: #cfe2ff; font-weight: 600; }
+    #inDbListTable tbody tr.in-db-row { cursor: pointer; }
+    #inDbListTable tbody tr.in-db-row:hover td { background: #e7f1ff; }
+    #inDbListTable tbody tr.in-db-row-selected td { background: #cfe2ff; font-weight: 600; }
+    #outDbEditHint { margin: 8px 0 0 0; color: #0d6efd; font-size: 12px; }
+    #inDbEditHint { margin: 8px 0 0 0; color: #0d6efd; font-size: 12px; }
+    tr.in-row-fix-highlight td { background: #fff3cd !important; outline: 2px solid #ffc107; outline-offset: -2px; }
     #dishesMsg { font-size: 12px; color: #666; }
     #dishesMsg.ok { color: #198754; }
     #dishesMsg.err { color: #dc3545; }
@@ -153,6 +162,12 @@
     .chain-group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; }
     .chain-group-head .chain-done-badge { color: #198754; font-size: 12px; font-weight: bold; }
     .chain-group-head button.mini { padding: 2px 8px; font-size: 11px; margin-left: auto; }
+
+    .other-links { list-style: none; margin: 12px 0 0; padding: 0; }
+    .other-links li { margin: 0 0 10px; font-size: 14px; }
+    .other-links a { color: #0d6efd; text-decoration: none; font-weight: 600; }
+    .other-links a:hover { text-decoration: underline; }
+    .other-links .hint { display: block; margin-top: 2px; font-weight: normal; }
 
     /* Query Tab */
     #queryInput { width:100%; min-height:180px; resize:vertical; font-family:monospace; font-size:14px; line-height:1.5; padding:10px; box-sizing:border-box; }
@@ -203,6 +218,7 @@
     <button class="tab-btn" onclick="switchTab(event, 'rawMaterialEstimatorTab')">Raw Material Estimator</button>
     <button class="tab-btn" onclick="switchTab(event, 'excelToCsvTab')">Excel → CSV</button>
     <button class="tab-btn" onclick="switchTab(event, 'queryTab')">Query</button>
+    <button class="tab-btn" onclick="switchTab(event, 'otherTab')">Other</button>
   </div>
 
   <div class="static-data-bar">
@@ -232,7 +248,7 @@
       <div>
         <label for="inBillNo">Bill No *</label>
         <input type="text" id="inBillNo" placeholder="Enter Bill No" />
-        <div class="hint">&nbsp;</div>
+        <div class="hint">Optional for Load from DB — lists all bills for Date when blank</div>
       </div>
     </div>
 
@@ -283,6 +299,25 @@
         <h3 style="margin:0 0 10px 0; font-size:14px;">CSV Preview - Inventory In</h3>
         <pre id="previewInv">-- add items to see preview --</pre>
       </div>
+    </div>
+
+    <h3 style="margin-top:18px; font-size:14px;">Saved bills (DB)</h3>
+    <p class="hint" id="inDbListMsg">Select Date and click Load from DB to list bills for that day (or enter Bill No to load one bill directly).</p>
+    <p class="hint" id="inDbEditHint" hidden></p>
+    <div style="overflow-x:auto; max-width:100%;">
+      <table id="inDbListTable" style="font-size:12px; display:none;">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Date</th>
+            <th>Vendor</th>
+            <th>Bill No</th>
+            <th class="num">Lines</th>
+            <th class="num">Bill total</th>
+          </tr>
+        </thead>
+        <tbody id="inDbListBody"></tbody>
+      </table>
     </div>
   </div>
 
@@ -344,9 +379,12 @@
       <button class="import" onclick="importOutCSV()">Import CSV</button>
       <button class="success" onclick="exportOutCSV()">Export CSV</button>
       <button type="button" class="plain" onclick="shareOutViaWhatsApp()">Share (WhatsApp)</button>
+      <button class="plain" onclick="loadOutListFromDB()">Load from DB</button>
       <button class="primary" onclick="saveOutToDB()">Save to DB</button>
+      <button type="button" class="danger" id="outForceDeleteBtn" onclick="forceDeleteOutFromDB()" title="Delete the loaded issuance from DB (load a row from the list first)">Force Delete</button>
       <button class="plain" onclick="resetOut()">Reset</button>
     </div>
+    <p class="hint" id="outDbEditHint" hidden></p>
 
     <div style="margin-top:25px; font-size:13px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
       <span>Preview / WhatsApp format:</span>
@@ -355,6 +393,24 @@
     </div>
     <h3 style="margin-top:10px; font-size:14px;" id="outPreviewTitle">CSV Preview - Inventory Out</h3>
     <pre id="previewOut">-- add items to see preview --</pre>
+
+    <h3 style="margin-top:18px; font-size:14px;">Saved issuances (DB)</h3>
+    <p class="hint" id="outDbListMsg">Select Date and click Load from DB to list inventory out records for that day.</p>
+    <div style="overflow-x:auto; max-width:100%;">
+      <table id="outDbListTable" style="font-size:12px; display:none;">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Time</th>
+            <th class="num">Lines</th>
+            <th class="num">Total qty</th>
+          </tr>
+        </thead>
+        <tbody id="outDbListBody"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- ====================================================================== -->
@@ -886,10 +942,65 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     </div>
   </div>
 
-  <!-- TAB 5: QUERY -->
+  <!-- TAB: OTHER (standalone tools) -->
+  <div id="otherTab" class="tab-pane">
+    <h2>Other tools</h2>
+    <p class="hint" style="margin-top:0;">Standalone pages open in a new browser tab.</p>
+    <ul class="other-links">
+      <li>
+        <a href="stock_baselines.html" target="_blank" rel="noopener noreferrer">Stock baselines</a>
+        <span class="hint">Opening stock counts and baseline CSV import.</span>
+      </li>
+      <li>
+        <a href="kitchen_stock_baselines.html" target="_blank" rel="noopener noreferrer">Kitchen stock baselines</a>
+        <span class="hint">Kitchen running stock baselines (raw_materials pgNo).</span>
+      </li>
+      <li>
+        <a href="kitchen_stock_processed_baselines.html" target="_blank" rel="noopener noreferrer">Kitchen processed baselines</a>
+        <span class="hint">Processed dish stock (non-D dish_code), qty in gm.</span>
+      </li>
+      <li>
+        <a href="rawMaterialScoopNames.html" target="_blank" rel="noopener noreferrer">Raw material scoop names</a>
+        <span class="hint">Map raw materials to scoop display names.</span>
+      </li>
+      <li>
+        <a href="query_generator.html" target="_blank" rel="noopener noreferrer">Raw materials scoop SQL — query generator</a>
+        <span class="hint">Build scoop-related SQL from selections.</span>
+      </li>
+      <li>
+        <a href="recreateFromPgDump.html" target="_blank" rel="noopener noreferrer">PG dump &amp; recreate</a>
+        <span class="hint">Restore or recreate the database from a pg_dump.</span>
+      </li>
+      <li>
+        <a href="excelToCSV.html" target="_blank" rel="noopener noreferrer">Excel to CSV</a>
+        <span class="hint">Browser-only Excel converter (also available in the Excel → CSV tab here).</span>
+      </li>
+      <li>
+        <a href="expenses.html" target="_blank" rel="noopener noreferrer">Petpooja expenses</a>
+        <span class="hint">Import Petpooja expense report CSV into petpooja_expenses.</span>
+      </li>
+      <li>
+        <a href="executive_summary.html" target="_blank" rel="noopener noreferrer">Executive summary</a>
+        <span class="hint">Import Petpooja executive sales summary CSV (billing, payment, online orders).</span>
+      </li>
+      <li>
+        <a href="analysis_creator.html" target="_blank" rel="noopener noreferrer">Analysis creator</a>
+        <span class="hint">Define named analyses (analysisName, description, sqlQuery) and save to DB.</span>
+      </li>
+      <li>
+        <a href="analysis.html" target="_blank" rel="noopener noreferrer">analysis</a>
+        <span class="hint">Run saved analyses and view results in a table.</span>
+      </li>
+      <li>
+        <a href="rmc_bill_review.html" target="_blank" rel="noopener noreferrer">Fix raw material cost by bill</a>
+        <span class="hint">Purchase line detail with links to open bills on Inventory In (fix scoop/qty, Save to DB).</span>
+      </li>
+    </ul>
+  </div>
+
   <div id="queryTab" class="tab-pane">
     <h2>Database Query</h2>
-    <p class="hint" style="margin:0 0 8px 0;">Standalone page: <a href="recreateFromPgDump.html">recreateFromPgDump.html</a> (works as a static file with App server URL).</p>
+    <p class="hint" style="margin:0 0 8px 0;">Standalone page: <a href="recreateFromPgDump.html" target="_blank" rel="noopener noreferrer">recreateFromPgDump.html</a> (works as a static file with App server URL).</p>
     <div id="queryApiBar" class="query-import-bar" style="display:none;">
       <label for="queryApiBase">App server URL</label>
       <input type="url" id="queryApiBase" placeholder="http://localhost:3050" style="min-width:280px;padding:6px 8px;" />
@@ -1364,14 +1475,66 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   window.updateRowStock = updateRowStock;
   window.refreshStaticData = refreshStaticData;
 
-  function switchTab(evt, tabId) {
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
-    document.getElementById(tabId).classList.add('active');
-    evt.currentTarget.classList.add('active');
+  function activateTabPane(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      const on = (btn.getAttribute('onclick') || '').includes("'" + tabId + "'");
+      btn.classList.toggle('active', on);
+    });
+    document.querySelectorAll('.tab-pane').forEach(pane => {
+      pane.classList.toggle('active', pane.id === tabId);
+    });
     if (tabId === "inTab" || tabId === "outTab") {
       if (isServerMode()) loadStockMap().catch(() => {});
     }
+  }
+
+  function switchTab(evt, tabId) {
+    activateTabPane(tabId);
+    if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+  }
+
+  function highlightInRowByPgNo(pgNo) {
+    const want = String(pgNo || "").trim();
+    if (!want) return;
+    document.querySelectorAll("#inBody tr").forEach(tr => {
+      const pg = (tr.querySelector(".i-pg") && tr.querySelector(".i-pg").value.trim()) || "";
+      const on = pg === want;
+      tr.classList.toggle("in-row-fix-highlight", on);
+      if (on) tr.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+
+  /** Parse bill date from DB value or query string (handles ISO, junk prefixes from URL + decoding). */
+  function toBillDateOnly(value) {
+    if (value == null || value === "") return "";
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return value.toISOString().slice(0, 10);
+    }
+    const s = String(value).trim();
+    const m = s.match(/(19|20)\d{2}-\d{2}-\d{2}/);
+    if (m) return m[0];
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return "";
+  }
+
+  async function applyInventoryInDeepLink() {
+    const params = new URLSearchParams(location.search);
+    const tab = String(params.get("tab") || "").trim().toLowerCase();
+    if (tab !== "in" && tab !== "intab" && tab !== "inTab") return;
+    const billNo = String(params.get("billNo") || params.get("billno") || "").trim();
+    const dt = toBillDateOnly(params.get("dt"));
+    const pgNo = String(params.get("pgNo") || params.get("pgno") || "").trim();
+    activateTabPane("inTab");
+    if (!billNo) return;
+    if (!isServerMode()) {
+      alert("Load bill from link requires the app server (e.g. http://localhost:3050).");
+      return;
+    }
+    if (dt) document.getElementById("inDt").value = dt;
+    document.getElementById("inBillNo").value = billNo;
+    await loadInBillByBillNoFromDB(billNo, dt, { silent: true });
+    if (pgNo) highlightInRowByPgNo(pgNo);
   }
 
   /* Searchable Combobox Component */
@@ -1656,6 +1819,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     document.getElementById("inBillTotalCmt").value = "";
     window.isManualBillTotal = false;
     window.inBillSourceOrderIds = null;
+    updateInDbEditHint();
     addInRow(); addInRow(); onInVendorChange();
   }
 
@@ -1828,11 +1992,111 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   }
 
   function resetOut() {
+    window.outSourceInventoryOutId = null;
+    updateOutDbEditHint();
     document.getElementById("outBody").innerHTML = "";
     document.getElementById("outCategory").value = "";
     document.getElementById("outTotalCmt").value = "";
     setOutNow();
     addOutRow(); addOutRow(); onOutCategoryChange();
+  }
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function updateOutDbEditHint() {
+    const el = document.getElementById("outDbEditHint");
+    if (!el) return;
+    const id = window.outSourceInventoryOutId;
+    if (id != null && id !== "") {
+      el.hidden = false;
+      el.textContent = "Editing issuance #" + id + " — Save to DB will update this record.";
+    } else {
+      el.hidden = true;
+      el.textContent = "";
+    }
+    const tbody = document.getElementById("outDbListBody");
+    if (tbody) {
+      tbody.querySelectorAll("tr.out-db-row").forEach(tr => {
+        tr.classList.toggle("out-db-row-selected", String(tr.dataset.outId) === String(id));
+      });
+    }
+  }
+
+  function renderOutDbList(records) {
+    const table = document.getElementById("outDbListTable");
+    const tbody = document.getElementById("outDbListBody");
+    const msg = document.getElementById("outDbListMsg");
+    if (!tbody || !table) return;
+    tbody.innerHTML = "";
+    if (!records || !records.length) {
+      table.style.display = "none";
+      if (msg) msg.textContent = "No inventory out records for this date" + (document.getElementById("outCategory").value.trim() ? " and category." : ".");
+      return;
+    }
+    if (msg) msg.textContent = records.length + " record(s) — click a row to load into the form.";
+    table.style.display = "";
+    records.forEach(rec => {
+      const tr = document.createElement("tr");
+      tr.className = "out-db-row";
+      tr.dataset.outId = String(rec.id);
+      tr.innerHTML =
+        "<td>" + escHtml(rec.id) + "</td>" +
+        "<td>" + escHtml(rec.dt || "") + "</td>" +
+        "<td>" + escHtml(rec.category || "") + "</td>" +
+        "<td>" + escHtml(rec.tm || "") + "</td>" +
+        "<td class=\"num\">" + escHtml(rec.lineCount != null ? rec.lineCount : "") + "</td>" +
+        "<td class=\"num\">" + escHtml(rec.totalQty != null ? rec.totalQty : "") + "</td>";
+      tr.addEventListener("click", () => loadOutByIdFromDB(rec.id));
+      tbody.appendChild(tr);
+    });
+    updateOutDbEditHint();
+  }
+
+  async function loadOutListFromDB() {
+    const dt = document.getElementById("outDt").value.trim();
+    const category = document.getElementById("outCategory").value.trim();
+    if (!dt) { alert("Select Date to load inventory out records."); return; }
+    if (!isServerMode()) {
+      alert("Load from DB requires the app server (docker compose up → http://localhost:3050)");
+      return;
+    }
+    const params = new URLSearchParams({ dt });
+    if (category) params.set("category", category);
+    const msg = document.getElementById("outDbListMsg");
+    if (msg) msg.textContent = "Loading…";
+    try {
+      const res = await fetch("/api/inventory-out?" + params.toString());
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      renderOutDbList(data.records || []);
+    } catch (e) {
+      if (msg) msg.textContent = "";
+      alert("Load from DB failed: " + e.message);
+    }
+  }
+
+  async function loadOutByIdFromDB(id) {
+    if (!isServerMode()) return;
+    try {
+      const res = await fetch("/api/inventory-out/" + encodeURIComponent(id));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      window.outSourceInventoryOutId = data.id;
+      const applied = Csv.applyInventoryOutToForm(data);
+      updateOutDbEditHint();
+      let alertMsg = "Loaded issuance #" + data.id + " (" + (data.items?.length || 0) + " line(s)).";
+      if (applied.skipped) alertMsg += " " + applied.skipped + " line(s) skipped (not in catalog).";
+      alert(alertMsg);
+      await loadStockMap();
+    } catch (e) {
+      alert("Load failed: " + e.message);
+    }
   }
 
   /* ==========================================================================
@@ -2342,16 +2606,98 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     if(!res.ok) throw new Error(data.detail||data.error||res.statusText);
     return data;
   }
-  async function loadInBillFromDB() {
-    const billNo = document.getElementById("inBillNo").value.trim();
+  function updateInDbEditHint() {
+    const el = document.getElementById("inDbEditHint");
+    if (!el) return;
+    const ids = window.inBillSourceOrderIds;
+    if (ids && ids.length) {
+      el.hidden = false;
+      el.textContent =
+        "Editing order(s) #" + ids.join(", ") + " — Save to DB will update this bill.";
+    } else {
+      el.hidden = true;
+      el.textContent = "";
+    }
+    const billNo = document.getElementById("inBillNo")?.value.trim() || "";
+    const tbody = document.getElementById("inDbListBody");
+    if (tbody) {
+      tbody.querySelectorAll("tr.in-db-row").forEach(tr => {
+        tr.classList.toggle(
+          "in-db-row-selected",
+          billNo && String(tr.dataset.billNo) === billNo
+        );
+      });
+    }
+  }
+
+  function renderInDbList(records) {
+    const table = document.getElementById("inDbListTable");
+    const tbody = document.getElementById("inDbListBody");
+    const msg = document.getElementById("inDbListMsg");
+    if (!tbody || !table) return;
+    tbody.innerHTML = "";
+    const vendor = document.getElementById("inVendor").value.trim();
+    if (!records || !records.length) {
+      table.style.display = "none";
+      if (msg) {
+        msg.textContent =
+          "No bills for this date" + (vendor ? " and vendor." : ".");
+      }
+      return;
+    }
+    if (msg) msg.textContent = records.length + " bill(s) — click a row to load into the form.";
+    table.style.display = "";
+    records.forEach(rec => {
+      const tr = document.createElement("tr");
+      tr.className = "in-db-row";
+      tr.dataset.billNo = String(rec.billNo || "");
+      tr.dataset.dt = String(rec.dt || "");
+      tr.innerHTML =
+        "<td>" + escHtml(rec.id) + "</td>" +
+        "<td>" + escHtml(rec.dt || "") + "</td>" +
+        "<td>" + escHtml(rec.vendor || "") + "</td>" +
+        "<td>" + escHtml(rec.billNo || "") + "</td>" +
+        "<td class=\"num\">" + escHtml(rec.lineCount != null ? rec.lineCount : "") + "</td>" +
+        "<td class=\"num\">" + escHtml(rec.billTotal != null ? rec.billTotal : "") + "</td>";
+      tr.addEventListener("click", () => loadInBillByBillNoFromDB(rec.billNo, rec.dt));
+      tbody.appendChild(tr);
+    });
+    updateInDbEditHint();
+  }
+
+  async function loadInBillListFromDB() {
     const dt = document.getElementById("inDt").value.trim();
-    if (!billNo) { alert("Enter Bill No. to load."); return; }
+    const vendor = document.getElementById("inVendor").value.trim();
+    if (!dt) { alert("Select Date to load bills."); return; }
     if (!isServerMode()) {
       alert("Load from DB requires the app server (docker compose up → http://localhost:3050)");
       return;
     }
-    const params = new URLSearchParams({ billNo });
-    if (dt) params.set("dt", dt);
+    const params = new URLSearchParams({ dt });
+    if (vendor) params.set("vendor", vendor);
+    const msg = document.getElementById("inDbListMsg");
+    if (msg) msg.textContent = "Loading…";
+    try {
+      const res = await fetch("/api/orders?" + params.toString());
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      renderInDbList(data.records || []);
+    } catch (e) {
+      if (msg) msg.textContent = "";
+      alert("Load from DB failed: " + e.message);
+    }
+  }
+
+  async function loadInBillByBillNoFromDB(billNo, dt, opts) {
+    const silent = opts && opts.silent;
+    const bn = String(billNo || "").trim();
+    if (!bn) return;
+    if (!isServerMode()) return;
+    const dtVal = toBillDateOnly(dt || document.getElementById("inDt").value || "");
+    document.getElementById("inBillNo").value = bn;
+    if (dtVal) document.getElementById("inDt").value = dtVal;
+    const params = new URLSearchParams({ billNo: bn });
+    if (dtVal) params.set("dt", dtVal.slice(0, 10));
     try {
       const res = await fetch("/api/orders/by-bill?" + params.toString());
       const data = await res.json().catch(() => ({}));
@@ -2359,17 +2705,38 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       if (!data.order) { alert("No bill found."); return; }
       window.inBillSourceOrderIds = data.sourceOrderIds || null;
       const applied = Csv.applyOrderToInForm(data.order);
+      updateInDbEditHint();
       let msg = "Loaded bill " + data.order.billNo + " (" + (data.order.items?.length || 0) + " merged line(s)).";
       if (data.mergedOrders) {
         msg += " Merged " + data.matchCount + " order(s).";
         if (data.order.vendor === "ALL") msg += " Vendor set to ALL (multiple vendors).";
       }
       if (applied.skipped) msg += " " + applied.skipped + " line(s) skipped (not in catalog).";
-      alert(msg);
+      if (silent) {
+        const hint = document.getElementById("inDbEditHint");
+        if (hint) {
+          hint.hidden = false;
+          hint.textContent = msg + " Edit scoop/qty, then Save to DB.";
+        }
+      } else {
+        alert(msg);
+      }
       await loadStockMap();
     } catch (e) {
-      alert("Load from DB failed: " + e.message);
+      if (silent) console.error("Load failed:", e);
+      else alert("Load failed: " + e.message);
     }
+  }
+
+  async function loadInBillFromDB() {
+    const billNo = document.getElementById("inBillNo").value.trim();
+    const dt = document.getElementById("inDt").value.trim();
+    if (!dt) { alert("Select Date to load from DB."); return; }
+    if (billNo) {
+      await loadInBillByBillNoFromDB(billNo, dt);
+      return;
+    }
+    await loadInBillListFromDB();
   }
 
   async function saveInDB(){
@@ -2384,6 +2751,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     try{
       const d=await postJSON("/api/orders",payload);
       window.inBillSourceOrderIds=null;
+      updateInDbEditHint();
       let msg="Order "+(d.updated?"updated":"saved")+" in DB. ID: "+d.id;
       if(d.removedDuplicates)msg+=" | removed "+d.removedDuplicates+" duplicate bill row(s)";
       if(d.rawMaterialsCostCount!=null) {
@@ -2398,8 +2766,51 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     const category=document.getElementById("outCategory").value.trim(),dt=document.getElementById("outDt").value,time=document.getElementById("outTm").value||null;
     if(!category||!dt){alert("Please select Category and Date.");return;}
     const items=[];document.querySelectorAll("#outBody tr").forEach(tr=>{const ci=tr.dataset.cat;if(ci===""||!CATALOG[+ci])return;const e=CATALOG[+ci];const pgNo=tr.querySelector(".i-pg").value.trim()||e.pgNo||"";items.push({itemname:e.itemname,pgNo,scoopOut:tr.dataset.scoop||tr.querySelector(".i-scoop").value.trim(),qty:num(tr.querySelector(".i-qty").value),comments:tr.querySelector(".i-cmt").value.trim()});});
-    if(!items.length){alert("Please select at least one item.");return;}
-    try{const d=await postJSON("/api/inventory-out",{category,dt,time,items});alert("Inventory Out saved to DB. ID: "+d.id);await loadStockMap();}catch(e){alert("Save to DB failed: "+e.message);}
+    const editingId =
+      window.outSourceInventoryOutId != null && window.outSourceInventoryOutId !== ""
+        ? window.outSourceInventoryOutId
+        : null;
+    if (!items.length) { alert("Please select at least one item."); return; }
+    const totalQty = num(document.getElementById("outTotalQty").value);
+    const commonTag = document.getElementById("outTotalCmt").value.trim();
+    const payload = { category, dt, tm: time, time, items, totalQty, commonTag };
+    if (editingId) payload.inventoryOutId = editingId;
+    try{
+      const d=await postJSON("/api/inventory-out",payload);
+      window.outSourceInventoryOutId = d.id;
+      updateOutDbEditHint();
+      const verb = d.updated ? "updated" : "saved";
+      alert("Inventory Out " + verb + " in DB. ID: " + d.id);
+      await loadStockMap();
+      if (dt) await loadOutListFromDB();
+    }catch(e){alert("Save to DB failed: "+e.message);}
+  }
+
+  async function forceDeleteOutFromDB() {
+    const id = window.outSourceInventoryOutId;
+    if (id == null || id === "") {
+      alert("Load an issuance from the list below (or from DB) first, then Force Delete.");
+      return;
+    }
+    if (!isServerMode()) {
+      alert("Force Delete requires the app server (docker compose up → http://localhost:3050)");
+      return;
+    }
+    if (!confirm("Permanently delete issuance #" + id + " from the database?")) return;
+    try {
+      const res = await fetch("/api/inventory-out/" + encodeURIComponent(id), { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      window.outSourceInventoryOutId = null;
+      updateOutDbEditHint();
+      resetOut();
+      const dt = document.getElementById("outDt").value.trim();
+      alert("Issuance #" + id + " deleted.");
+      await loadStockMap();
+      if (dt) await loadOutListFromDB();
+    } catch (e) {
+      alert("Force Delete failed: " + e.message);
+    }
   }
   async function saveRecipeToDB() {
     const payload = Csv.collectRecipePayloadFromForm();
@@ -2542,6 +2953,11 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     onRecipeDishChange();
     if (isServerMode()) loadStockMap().catch(() => {});
     renderCfgWarnBanner(loadResult);
+    try {
+      await applyInventoryInDeepLink();
+    } catch (e) {
+      console.error("Deep link load failed:", e);
+    }
   }
 
   startApp().catch(err => {

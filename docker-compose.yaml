@@ -73,6 +73,7 @@ services:
     volumes:
       - ./server.js:/app/server.js:ro
       - ./dbqueries.js:/app/dbqueries.js:ro
+      - ./pgPoolConfig.js:/app/pgPoolConfig.js:ro
       - ./package.json:/app/package.json:ro
       - ./index.html:/app/index.html:ro
       - ./excelToCSV.html:/app/excelToCSV.html:ro
@@ -87,6 +88,29 @@ services:
       - ./kitchen_stock_baselines_page_api.js:/app/kitchen_stock_baselines_page_api.js:ro
       - ./kitchen_stock_baselines_create.js:/app/kitchen_stock_baselines_create.js:ro
       - ./kitchen_stock_baselines_current_stock.js:/app/kitchen_stock_baselines_current_stock.js:ro
+      - ./kitchen_stock_processed_baselines.html:/app/kitchen_stock_processed_baselines.html:ro
+      - ./kitchen_stock_processed_baselines_create.js:/app/kitchen_stock_processed_baselines_create.js:ro
+      - ./kitchen_stock_processed_baselines_page_api.js:/app/kitchen_stock_processed_baselines_page_api.js:ro
+      - ./scripts/49_kitchen_stock_processed_baselines.sql:/app/scripts/49_kitchen_stock_processed_baselines.sql:ro
+      - ./analysis_creator.html:/app/analysis_creator.html:ro
+      - ./analysis_creator.js:/app/analysis_creator.js:ro
+      - ./sql_creator.html:/app/sql_creator.html:ro
+      - ./sql_creator.js:/app/sql_creator.js:ro
+      - ./analysis.html:/app/analysis.html:ro
+      - ./analysis.js:/app/analysis.js:ro
+      - ./rmc_bill_review.html:/app/rmc_bill_review.html:ro
+      - ./rmc_bill_review.js:/app/rmc_bill_review.js:ro
+      - ./saved_sql_analyses_client.js:/app/saved_sql_analyses_client.js:ro
+      - ./saved_sql_analyses_page_api.js:/app/saved_sql_analyses_page_api.js:ro
+      - ./scripts/46_saved_sql_analyses.sql:/app/scripts/46_saved_sql_analyses.sql:ro
+      - ./expenses.html:/app/expenses.html:ro
+      - ./expenses.js:/app/expenses.js:ro
+      - ./petpooja_expenses_page_api.js:/app/petpooja_expenses_page_api.js:ro
+      - ./scripts/47_petpooja_expenses.sql:/app/scripts/47_petpooja_expenses.sql:ro
+      - ./executive_summary.html:/app/executive_summary.html:ro
+      - ./executive_summary.js:/app/executive_summary.js:ro
+      - ./petpooja_executive_summary_page_api.js:/app/petpooja_executive_summary_page_api.js:ro
+      - ./scripts/48_petpooja_executive_summary.sql:/app/scripts/48_petpooja_executive_summary.sql:ro
       - ./rawMaterialScoopNames.html:/app/rawMaterialScoopNames.html:ro
       - ./rawMaterialScoopNames.js:/app/rawMaterialScoopNames.js:ro
       - ./report.js:/app/report.js:ro
@@ -124,13 +148,16 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      RUN_SEED_ON_STARTUP: "true"
-      PGHOST: db
-      PGPORT: 5432
-      PGDATABASE: poc
-      PGMAINTDATABASE: postgres
-      PGUSER: poc
-      PGPASSWORD: poc_secret
+      RUN_SEED_ON_STARTUP: ${RUN_SEED_ON_STARTUP:-true}
+      PGHOST: ${PGHOST:-db}
+      PGPORT: ${PGPORT:-5432}
+      PGDATABASE: ${PGDATABASE:-poc}
+      PGMAINTDATABASE: ${PGMAINTDATABASE:-postgres}
+      PGUSER: ${PGUSER:-poc}
+      PGPASSWORD: ${PGPASSWORD:-poc_secret}
+      PGSSLMODE: ${PGSSLMODE:-}
+      PGSSL: ${PGSSL:-}
+      DATABASE_URL: ${DATABASE_URL:-}
     ports:
       - "3050:3000"
     depends_on:
@@ -155,7 +182,7 @@ services:
     container_name: postgres-mcp
     restart: unless-stopped
     environment:
-      POSTGRES_DSN: postgresql://mcp_reader:${MCP_READER_PASSWORD:-McpReadOnly_ChangeMe2026}@db:5432/poc
+      POSTGRES_DSN: ${POSTGRES_DSN:-postgresql://mcp_reader:${MCP_READER_PASSWORD:-McpReadOnly_ChangeMe2026}@db:5432/poc}
       PG_MCP_TRANSPORT: http
       PG_MCP_HOST: "0.0.0.0"
       PG_MCP_PORT: "8000"

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Petpooja expenses</title>
+  <style>
+    :root { --primary: #0d6efd; --ok: #198754; --danger: #dc3545; --border: #dee2e6; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f4f4f8;
+      color: #222;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    h2 { font-size: 1.05rem; margin: 0 0 10px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    button, .file-btn {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.plain { background: #f8f9fa; }
+    input[type="file"] { font-size: 13px; max-width: 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
+    th { background: #f8f9fa; text-align: left; }
+    td.num, th.num { text-align: right; }
+    .table-wrap { overflow: auto; max-height: 420px; margin-top: 8px; }
+    #expMsg { font-size: 12px; color: #666; }
+    #expMsg.ok { color: var(--ok); }
+    #expMsg.err { color: var(--danger); }
+    .hint { font-size: 12px; color: #666; margin: 0 0 8px; }
+    .empty { color: #888; font-style: italic; text-align: center; }
+    code { font-size: 12px; background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Petpooja expenses</h1>
+  <p class="sub">
+    Import Petpooja <strong>Expense Report</strong> CSV into <code>petpooja_expenses</code>.
+    Parsing starts at the detail header row:
+    <code>Date, Reason, Amount (₹), Explanation, Employee, Paid From</code>.
+    <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <h2>Import CSV</h2>
+    <p class="hint">
+      Upsert key: <code>date + reason + amount + explanation</code> (same day can have multiple lines per reason, e.g. two Groceries).
+    </p>
+    <div class="actions">
+      <input type="file" id="csvFile" accept=".csv,text/csv" />
+      <button type="button" class="primary" id="importBtn">Import to DB</button>
+      <span id="expMsg"></span>
+    </div>
+    <p id="previewMeta" class="hint"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Reason</th>
+            <th class="num">Amount (₹)</th>
+            <th>Explanation</th>
+            <th>Employee</th>
+            <th>Paid From</th>
+          </tr>
+        </thead>
+        <tbody id="previewBody">
+          <tr><td colspan="6" class="empty">Select a CSV to preview rows.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>In database</h2>
+    <div class="actions">
+      <button type="button" class="plain" id="reloadDbBtn">Reload from DB</button>
+    </div>
+    <p id="dbMeta" class="hint"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>Date</th>
+            <th>Reason</th>
+            <th class="num">Amount (₹)</th>
+            <th>Explanation</th>
+            <th>Employee</th>
+            <th>Paid From</th>
+          </tr>
+        </thead>
+        <tbody id="dbBody">
+          <tr><td colspan="7" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="expenses.js"></script>
+</body>
+</html>

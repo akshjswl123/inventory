@@ -3,17 +3,12 @@
 /**
  * Routes for kitchen_stock_baselines.html — kitchen baselines (no override columns).
  */
-const { Pool } = require('pg');
+const { createPgPool } = require('./pgPoolConfig');
 const stockQtyDisplay = require('./stockQtyDisplay');
 
 function dbPool() {
-    return new Pool({
-        host: process.env.PGHOST || 'localhost',
-        port: Number(process.env.PGPORT) || 5432,
-        database: process.env.PGDATABASE || 'poc',
-        user: process.env.PGUSER || 'poc',
-        password: process.env.PGPASSWORD || 'poc_secret'
-    });
+    const { Pool } = require('pg');
+    return createPgPool(Pool);
 }
 
 let pagePool;

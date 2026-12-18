@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analysis creator</title>
+  <style>
+    :root { --primary: #0d6efd; --danger: #dc3545; --ok: #198754; --border: #dee2e6; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f4f4f8;
+      color: #222;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; vertical-align: top; }
+    th { background: #f8f9fa; text-align: left; font-weight: 600; }
+    td input[type="text"] { width: 100%; padding: 6px 8px; font-size: 13px; }
+    td textarea {
+      width: 100%;
+      min-height: 72px;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      padding: 6px 8px;
+      resize: vertical;
+    }
+    .id-cell { width: 56px; color: #666; font-variant-numeric: tabular-nums; }
+    .actions-cell { width: 90px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.plain { background: #f8f9fa; }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.mini { padding: 4px 10px; font-size: 12px; }
+    #creatorMsg { font-size: 12px; color: #666; }
+    #creatorMsg.ok { color: var(--ok); }
+    #creatorMsg.err { color: var(--danger); }
+    .empty { color: #888; font-style: italic; font-size: 12px; text-align: center; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Analysis creator</h1>
+  <p class="sub">
+    Define named analyses in <code>saved_sql_analyses</code> (<code>id</code> is assigned by the database).
+    <a href="analysis.html">analysis</a> · <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <div class="actions">
+      <button type="button" class="plain" id="reloadBtn">Reload from DB</button>
+      <button type="button" class="plain" id="addRowBtn">Add row</button>
+      <button type="button" class="primary" id="saveBtn">Save to DB (upsert)</button>
+      <span id="creatorMsg"></span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>id</th>
+          <th>analysisName</th>
+          <th>analysisDescription</th>
+          <th>sqlQuery</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="creatorBody">
+        <tr><td colspan="5" class="empty">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="saved_sql_analyses_client.js"></script>
+<script src="analysis_creator.js"></script>
+</body>
+</html>

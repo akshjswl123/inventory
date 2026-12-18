@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kitchen processed stock baselines</title>
+  <style>
+    :root { --primary: #0d6efd; --border: #dee2e6; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; padding: 20px 24px 36px; background: #f4f4f8; color: #222; line-height: 1.45; }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card { background: #fff; border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 14px; }
+    label { font-size: 13px; font-weight: 600; }
+    .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    input[type="date"], select, input[type="text"] { padding: 7px 8px; font-size: 13px; border: 1px solid var(--border); border-radius: 6px; }
+    input[type="url"] { min-width: 280px; }
+    button { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 13px; cursor: pointer; background: #e9ecef; }
+    button.primary { background: var(--primary); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .hint { font-size: 12px; color: #666; margin: 0; }
+    #err { display: none; background: #fff0f0; border: 1px solid #dc3545; color: #b02a37; padding: 10px; border-radius: 6px; margin-top: 10px; white-space: pre-wrap; font-size: 13px; }
+    .tbl-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #eee; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; background: #f8f9fa; z-index: 1; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.row-dirty td { background: #fff3cd; }
+    tr.row-updated td { background: #f8d7da !important; }
+    input.qty-edit { width: 100%; min-width: 80px; }
+    #meta { font-size: 13px; color: #444; margin: 8px 0 0; }
+    #createSection { display: none; }
+    #failModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); align-items: center; justify-content: center; z-index: 100; }
+    #failModal .panel { background: #fff; padding: 18px 20px; border-radius: 8px; max-width: 520px; width: 90%; max-height: 80vh; overflow: auto; }
+    code { font-size: 12px; background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kitchen processed stock baselines</h1>
+  <p class="sub">
+    Physical counts for <strong>processed / semi-finished dishes</strong> (<code>dishes.dish_code</code> not starting with <code>D</code>).
+    Stored in <code>kitchen_stock_processed_baselines</code> as qty in <strong>gm</strong>.
+    <a href="kitchen_stock_baselines.html">Raw kitchen baselines</a> · <a href="index.html">Main app</a>
+  </p>
+
+  <div id="browseSection">
+    <div class="card">
+      <div id="apiBar" class="bar" style="display:none;">
+        <form class="field" style="flex:1;" onsubmit="return false;">
+          <label for="apiBase">App server URL</label>
+          <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+        </form>
+        <button type="button" class="primary" onclick="ProcessedBaselines.saveApiBase()">Connect</button>
+      </div>
+      <div class="bar">
+        <form class="field" onsubmit="ProcessedBaselines.load(); return false;">
+          <label for="baselineDate">Baseline date</label>
+          <input type="date" id="baselineDate" required />
+        </form>
+        <div class="field">
+          <label for="statusFilter">Status</label>
+          <select id="statusFilter">
+            <option value="all">All</option>
+            <option value="active" selected>ACTIVE</option>
+            <option value="retired">RETIRED</option>
+          </select>
+        </div>
+        <button type="button" class="primary" id="loadBtn" onclick="ProcessedBaselines.load()">Load</button>
+        <button type="button" id="csvBtn" disabled onclick="ProcessedBaselines.exportCsv()">Export CSV</button>
+        <button type="button" id="forceUpdateBtn" disabled onclick="ProcessedBaselines.forceUpdate()">Force update</button>
+        <button type="button" class="primary" onclick="ProcessedBaselines.openCreate()">Create new baseline</button>
+      </div>
+      <p id="meta" class="hint"></p>
+      <div id="err"></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>id</th>
+              <th>dish_code</th>
+              <th>dish_name</th>
+              <th>baseline_date</th>
+              <th>qty</th>
+              <th>destination_unit</th>
+              <th>verified_by</th>
+              <th>status</th>
+              <th>remarks</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"><tr><td colspan="9" class="hint">Pick a date and load.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="createSection" class="card">
+    <h2 style="margin:0 0 12px;font-size:1.05rem;">Create processed baseline</h2>
+    <p class="hint">One row per catalog dish — enter qty in gm (destination unit is gm for all dishes today).</p>
+    <div class="bar">
+      <div class="field">
+        <label for="createBaselineDate">Baseline date</label>
+        <input type="date" id="createBaselineDate" required />
+      </div>
+      <div class="field">
+        <label for="createVerifier">Verified by</label>
+        <input type="text" id="createVerifier" placeholder="optional" />
+      </div>
+      <button type="button" id="saveCreateBtn" class="primary" onclick="KitchenProcessedBaselineCreate.saveBatch()">Save baselines</button>
+      <button type="button" onclick="KitchenProcessedBaselineCreate.closeCreate()">Cancel</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>dish_code</th><th>dish_name</th><th>qty (gm)</th><th>destination_unit</th></tr>
+        </thead>
+        <tbody id="createTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="failModal">
+  <div class="panel">
+    <p id="failModalSummary"></p>
+    <ul id="failModalBody"></ul>
+    <button type="button" class="primary" onclick="ProcessedBaselines.closeFailModal()">OK</button>
+  </div>
+</div>
+
+<script src="kitchen_stock_processed_baselines_create.js"></script>
+<script>
+const ProcessedBaselines = (function () {
+  const API_KEY = 'kitchenProcessedBaselinesApiBase';
+  const DEFAULT_BASE = 'http://localhost:3050';
+  const API = '/api/kitchen-stock-processed-baselines-page';
+  let lastRows = [];
+  const dirtyIds = new Set();
+  const updatedIds = new Set();
+
+  function isServer() { return location.protocol === 'http:' || location.protocol === 'https:'; }
+  function apiBase() {
+    if (isServer()) return '';
+    const el = document.getElementById('apiBase');
+    const v = el && String(el.value || '').trim();
+    if (v) return v.replace(/\/$/, '');
+    try { const s = localStorage.getItem(API_KEY); if (s) return s.replace(/\/$/, ''); } catch (e) {}
+    return DEFAULT_BASE;
+  }
+  function url(path) { const base = apiBase(); return base + (path.startsWith('/') ? path : '/' + path); }
+  function showErr(msg) {
+    const el = document.getElementById('err');
+    if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = 'block'; el.textContent = msg;
+  }
+  function fmtDateInput(d) { if (!d) return ''; if (typeof d === 'string') return d.slice(0, 10); return d.toISOString().slice(0, 10); }
+  function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function syncForceBtn() { const btn = document.getElementById('forceUpdateBtn'); if (btn) btn.disabled = dirtyIds.size === 0; }
+  function rowClass(id) { if (updatedIds.has(id)) return 'row-updated'; if (dirtyIds.has(id)) return 'row-dirty'; return ''; }
+
+  function render(rows) {
+    lastRows = rows || [];
+    dirtyIds.clear(); updatedIds.clear(); syncForceBtn();
+    const tbody = document.getElementById('tbody');
+    document.getElementById('csvBtn').disabled = !lastRows.length;
+    if (!lastRows.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="hint">Pick a date and load.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = lastRows.map((r) => {
+      const rid = Number(r.id);
+      const qtyNum = r.qty_numeric != null ? r.qty_numeric : (String(r.qty || '').replace(/[^\d.-]/g, '') || '');
+      const qtyVal = escapeHtml(qtyNum === '' ? '' : String(qtyNum));
+      const stVal = String(r.status || 'ACTIVE').toUpperCase() === 'RETIRED' ? 'RETIRED' : 'ACTIVE';
+      return `<tr data-id="${rid}" class="${rowClass(rid)}">
+        <td class="num">${escapeHtml(r.id)}</td>
+        <td>${escapeHtml(r.dish_code)}</td>
+        <td>${escapeHtml(r.dish_name)}</td>
+        <td>${escapeHtml(fmtDateInput(r.baseline_date))}</td>
+        <td class="num"><input type="text" class="qty-edit" data-id="${rid}" data-original="${qtyVal}" value="${qtyVal}" /></td>
+        <td>${escapeHtml(r.destination_unit || 'gm')}</td>
+        <td>${escapeHtml(r.verified_by || '')}</td>
+        <td><select class="status-edit" data-id="${rid}" data-original="${stVal}">
+          <option value="ACTIVE"${stVal === 'ACTIVE' ? ' selected' : ''}>ACTIVE</option>
+          <option value="RETIRED"${stVal === 'RETIRED' ? ' selected' : ''}>RETIRED</option>
+        </select></td>
+        <td>${escapeHtml(r.remarks || '')}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function isRowDirty(id) {
+    const inp = document.querySelector(`input.qty-edit[data-id="${id}"]`);
+    const sel = document.querySelector(`select.status-edit[data-id="${id}"]`);
+    const qtyDirty = inp && (inp.value || '').trim() !== (inp.dataset.original || '').trim();
+    const stDirty = sel && String(sel.value).toUpperCase() !== String(sel.dataset.original || '').toUpperCase();
+    return Boolean(qtyDirty || stDirty);
+  }
+  function refreshRowDirty(id) {
+    const tr = document.querySelector(`tr[data-id="${id}"]`);
+    if (!tr) return;
+    if (isRowDirty(id)) { dirtyIds.add(id); updatedIds.delete(id); tr.classList.remove('row-updated'); tr.classList.add('row-dirty'); }
+    else { dirtyIds.delete(id); tr.classList.remove('row-dirty'); if (updatedIds.has(id)) tr.classList.add('row-updated'); }
+    syncForceBtn();
+  }
+  function onRowEdit(ev) {
+    const el = ev.target;
+    if (!el || (!el.classList.contains('qty-edit') && !el.classList.contains('status-edit'))) return;
+    const id = Number(el.dataset.id);
+    if (Number.isFinite(id)) refreshRowDirty(id);
+  }
+
+  function showFailurePopup(failed, updatedCount) {
+    if (!failed || !failed.length) return;
+    document.getElementById('failModalBody').innerHTML = failed.map((f) =>
+      `<li><strong>${escapeHtml(f.id)}</strong>: ${escapeHtml(f.error || '')}</li>`).join('');
+    document.getElementById('failModalSummary').textContent = updatedCount > 0
+      ? `${updatedCount} row(s) saved; the following failed.`
+      : 'No rows were saved.';
+    document.getElementById('failModal').style.display = 'flex';
+  }
+  function closeFailModal() { document.getElementById('failModal').style.display = 'none'; }
+
+  function patchRowInDom(row) {
+    const id = Number(row.id);
+    const qtyIn = document.querySelector(`input.qty-edit[data-id="${id}"]`);
+    const qtyNum = row.qty_numeric != null ? row.qty_numeric : '';
+    if (qtyIn) { qtyIn.value = qtyNum === '' ? '' : String(qtyNum); qtyIn.dataset.original = qtyIn.value; }
+    const sel = document.querySelector(`select.status-edit[data-id="${id}"]`);
+    if (sel && row.status) {
+      const st = String(row.status).toUpperCase() === 'RETIRED' ? 'RETIRED' : 'ACTIVE';
+      sel.value = st; sel.dataset.original = st;
+    }
+    const idx = lastRows.findIndex((r) => Number(r.id) === id);
+    if (idx >= 0) lastRows[idx] = { ...lastRows[idx], ...row };
+  }
+
+  async function forceUpdate() {
+    if (!dirtyIds.size) return;
+    showErr('');
+    const updates = [];
+    dirtyIds.forEach((id) => {
+      const inp = document.querySelector(`input.qty-edit[data-id="${id}"]`);
+      const sel = document.querySelector(`select.status-edit[data-id="${id}"]`);
+      if (inp && sel) updates.push({ id, qty: inp.value, status: sel.value });
+    });
+    try {
+      const res = await fetch(url(API + '/force-update'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.detail || res.statusText);
+      for (const row of data.updated || []) {
+        const id = Number(row.id);
+        dirtyIds.delete(id); updatedIds.add(id);
+        patchRowInDom(row);
+        const tr = document.querySelector(`tr[data-id="${id}"]`);
+        if (tr) { tr.classList.remove('row-dirty'); tr.classList.add('row-updated'); }
+      }
+      if (data.failed && data.failed.length) showFailurePopup(data.failed, data.updatedCount || 0);
+      else closeFailModal();
+      document.getElementById('meta').textContent = `Saved ${data.updatedCount || 0} row(s)`;
+    } catch (e) { showErr(e.message); showFailurePopup([{ id: '—', error: e.message }], 0); }
+    finally { syncForceBtn(); }
+  }
+
+  async function loadDates() {
+    const res = await fetch(url(API + '/dates'));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || data.detail || res.statusText);
+    const input = document.getElementById('baselineDate');
+    if ((data.dates || []).length && !input.value) input.value = data.dates[0];
+  }
+
+  async function load() {
+    showErr('');
+    const date = document.getElementById('baselineDate').value;
+    if (!date) { showErr('Select a baseline date.'); return; }
+    const status = document.getElementById('statusFilter').value;
+    document.getElementById('loadBtn').disabled = true;
+    document.getElementById('meta').textContent = 'Loading…';
+    try {
+      const q = new URLSearchParams({ date, status });
+      const res = await fetch(url(API + '/by-date?' + q));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.detail || res.statusText);
+      render(data.rows || []);
+      document.getElementById('meta').textContent = `${data.count || 0} row(s) for ${data.date}`;
+    } catch (e) { showErr(e.message); render([]); }
+  }
+
+  async function exportCsv() {
+    if (!lastRows.length) return;
+    const cols = ['id','dish_code','dish_name','baseline_date','qty','destination_unit','verified_by','status','remarks'];
+    const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+    const lines = [cols.join(',')];
+    for (const r of lastRows) {
+      lines.push(cols.map((c) => esc(c === 'baseline_date' ? fmtDateInput(r.baseline_date) : r[c])).join(','));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'kitchen_processed_baselines_' + (document.getElementById('baselineDate').value || 'export') + '.csv';
+    a.click();
+  }
+
+  function saveApiBase() {
+    const v = document.getElementById('apiBase').value.trim().replace(/\/$/, '');
+    try { if (v) localStorage.setItem(API_KEY, v); else localStorage.removeItem(API_KEY); } catch (e) {}
+    loadDates().then(load).catch((e) => showErr(e.message));
+  }
+
+  function init() {
+    document.getElementById('tbody').addEventListener('input', onRowEdit);
+    document.getElementById('tbody').addEventListener('change', onRowEdit);
+    if (!isServer()) {
+      document.getElementById('apiBar').style.display = 'flex';
+      try { document.getElementById('apiBase').value = localStorage.getItem(API_KEY) || DEFAULT_BASE; } catch (e) {}
+    }
+    loadDates().then(() => { if (document.getElementById('baselineDate').value) return load(); }).catch((e) => showErr(e.message));
+    KitchenProcessedBaselineCreate.init({
+      url, showErr, showFailurePopup,
+      onSaved: async (date) => {
+        document.getElementById('baselineDate').value = date;
+        document.getElementById('statusFilter').value = 'active';
+        await load();
+      }
+    });
+  }
+
+  function openCreate() { KitchenProcessedBaselineCreate.openCreate(); }
+
+  return { init, load, exportCsv, saveApiBase, forceUpdate, closeFailModal, openCreate };
+})();
+document.addEventListener('DOMContentLoaded', () => ProcessedBaselines.init());
+</script>
+</body>
+</html>

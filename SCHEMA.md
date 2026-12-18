@@ -1,5 +1,7 @@
 # Database schema reference
 
+For data flows, versioning, costing, and architecture, see [`DESIGN.md`](DESIGN.md).
+
 DDL lives in [`01_schema.sql`](01_schema.sql) (PostgreSQL `public` schema).
 
 ---
@@ -53,6 +55,7 @@ These are the tables and reports most people care about day to day. Names match 
 | `raw_materials_destination_unit` | One stock/cost unit per pgNo (from `scoop-ScoopConfig.csv`): destination unit (gm/ml/piece), purchase unit, scoop factor, conversion chain. |
 | `raw_materials_default_scoop` | Per pgNo: highest-factor active `scoop_config` scoop whose destination unit matches `raw_materials_destination_unit` (packaging/division default). |
 | `raw_materials_storage` | Physical rack/storage per pgNo (Rack column from scoop config CSV). |
+| `raw_materials_direct_sale` | pgNo membership: materials sold direct (e.g. 96, 97, 98A–98E), not kitchen/recipe stock-out. PK `pg_no`. |
 | `stock_baselines` | Physical stock verification per pgNo: baseline_date, verified gm/ml/piece, system calc at save, ACTIVE/RETIRED. One ACTIVE per pgNo. |
 | `kitchen_stock_baselines` | Kitchen/restaurant physical count per pgNo (verified gm/ml/piece only, no system override columns). One ACTIVE per pgNo. **Not** used by `current_stock_by_pgno` (future restaurant-level stock). UI: `kitchen_stock_baselines.html`. |
 | `raw_materials_cost` | Computed material rates from purchases + scoop_config: per gm/ml/piece rates, item name aliases, bill reference, version. One snapshot per `(pgNo, version)`. |

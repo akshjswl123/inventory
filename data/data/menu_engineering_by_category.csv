@@ -1,0 +1,265 @@
+item_name,category,dish_code,sum_qty,avg_price,dish_cost,avg_sell_per_unit,contribution_margin,total_food_cost,median_qty,median_cm,menu_class
+Chola Mashala Rice Bowl,1 PERSON MEAL  /  THALI,D170,4,181.50,45.14,177.03,131.88,180.56,4,131.88,Star
+Veg Tawa Pulao,Biryani & Pulao,D095,67,210.09,30.05,168.85,138.79,2013.58,67,167.37,Plowhorse
+Veg Pulao,Biryani & Pulao,D094,24,202.33,28.19,196.42,168.23,676.64,67,167.37,Puzzle
+Veg Dum Biryani,Biryani & Pulao,D098,352,255.90,31.39,198.76,167.37,11047.52,67,167.37,Star
+Garlic Naan,Breads / Dal / Rice,D077,31,58.68,7.12,55.65,48.52,220.80,69,112.09,Dog
+Steam Rice Half,Breads / Dal / Rice,D9029,30,95.10,7.80,93.54,85.74,234.00,69,112.09,Dog
+Pyaz Kulcha (Roti),Breads / Dal / Rice,D075,26,46.75,6.14,43.27,37.13,159.64,69,112.09,Dog
+Plain Naan,Breads / Dal / Rice,D1023,18,35.00,3.80,34.02,30.22,68.40,69,112.09,Dog
+Half Dal Fry,Breads / Dal / Rice,DD4,8,114.00,20.59,111.15,90.56,164.72,69,112.09,Dog
+Tandoori Roti,Breads / Dal / Rice,D073,2099,27.78,1.01,24.10,23.09,2115.79,69,112.09,Plowhorse
+Butter Naan,Breads / Dal / Rice,D076,1803,45.68,5.92,37.59,31.67,10667.81,69,112.09,Plowhorse
+Butter Tandoori Roti,Breads / Dal / Rice,D074,1215,33.33,3.76,29.47,25.71,4565.97,69,112.09,Plowhorse
+Garlic Butter Naan,Breads / Dal / Rice,D078,729,70.27,6.81,60.03,53.23,4962.08,69,112.09,Plowhorse
+Laccha Paratha,Breads / Dal / Rice,D079,139,66.40,2.91,58.18,55.27,404.49,69,112.09,Plowhorse
+Jeera Rice Half,Breads / Dal / Rice,D9016,110,96.41,9.36,93.14,83.78,1029.60,69,112.09,Plowhorse
+Pyaz Kulcha (roti),Breads / Dal / Rice,D075,69,54.82,6.14,41.65,35.51,423.66,69,112.09,Plowhorse
+Punjabi Dal Tadka,Breads / Dal / Rice,D064,56,210.35,24.06,170.54,146.48,1347.26,69,112.09,Puzzle
+Dal Makhani Special,Breads / Dal / Rice,D061,53,229.18,28.62,195.60,166.98,1516.86,69,112.09,Puzzle
+Garlic Jeera Rice,Breads / Dal / Rice,D093,18,169.00,40.07,164.47,124.40,721.26,69,112.09,Puzzle
+Jeera Garlic Rice,Breads / Dal / Rice,D093,5,161.00,40.07,158.02,117.95,200.35,69,112.09,Puzzle
+DAL KOLHAPURI,Breads / Dal / Rice,D060,2,229.00,47.89,229.00,181.11,95.78,69,112.09,Puzzle
+Dal Kolhapuri,Breads / Dal / Rice,D060,2,229.00,47.89,191.28,143.39,95.78,69,112.09,Puzzle
+Dal Dhabha,Breads / Dal / Rice,,1,229.00,0.00,145.42,145.42,0.00,69,112.09,Puzzle
+Dal Tadka,Breads / Dal / Rice,D063,470,192.21,30.11,167.25,137.13,14153.20,69,112.09,Star
+Jeera Rice,Breads / Dal / Rice,D092,405,164.66,18.72,151.76,133.04,7581.60,69,112.09,Star
+Masala Dal Khichdi,Breads / Dal / Rice,D096,380,208.83,21.23,159.85,138.62,8066.64,69,112.09,Star
+Veg Biryani,Breads / Dal / Rice,D097,335,236.93,31.39,178.73,147.35,10513.98,69,112.09,Star
+Steam Rice,Breads / Dal / Rice,D091,97,138.14,15.60,127.69,112.09,1513.20,69,112.09,Star
+Dal Fry,Breads / Dal / Rice,D062,88,179.77,27.45,163.62,136.16,2415.88,69,112.09,Star
+Pizza Sandwich,Burgers & Sandwiches,D158,19,159.59,75.46,152.76,77.29,1433.81,39,92.15,Dog
+Cheese Corn Sandwich,Burgers & Sandwiches,D153,202,167.96,43.14,131.40,88.26,8715.09,39,92.15,Plowhorse
+Paneer Tikka Sandwich,Burgers & Sandwiches,D155,188,183.16,57.13,144.98,87.85,10740.44,39,92.15,Plowhorse
+Maharaja Burger,Burgers & Sandwiches,D150,59,200.36,75.64,134.27,58.63,4462.76,39,92.15,Plowhorse
+Peri Peri Burger,Burgers & Sandwiches,D148,58,170.75,29.46,110.94,81.48,1708.68,39,92.15,Plowhorse
+Makhani Sandwich,Burgers & Sandwiches,D151,39,183.03,38.54,119.06,80.52,1503.06,39,92.15,Plowhorse
+Vegetable Sandwich,Burgers & Sandwiches,D152,35,159.91,31.72,127.55,95.83,1110.20,39,92.15,Puzzle
+Bombay Sandwich,Burgers & Sandwiches,D157,26,187.85,45.82,139.92,94.10,1191.22,39,92.15,Puzzle
+Paneer Schezwan Sandwich,Burgers & Sandwiches,D156,23,176.78,39.99,152.81,112.81,919.82,39,92.15,Puzzle
+Mexican Sandwich,Burgers & Sandwiches,D154,15,133.67,37.15,129.30,92.15,557.25,39,92.15,Puzzle
+Veggie Burger,Burgers & Sandwiches,D149,7,177.14,27.97,134.53,106.56,195.79,39,92.15,Puzzle
+Aloo Tikki Burger,Burgers & Sandwiches,D146,51,159.53,26.92,136.42,109.50,1372.92,39,92.15,Star
+Cheese Burger,Burgers & Sandwiches,D147,40,145.11,26.60,129.45,102.85,1064.00,39,92.15,Star
+Dal Makhani Ricebowl,COMBO MAINS / 1 PERSON MEAL / MINI MEALS,D061,7,249.00,28.62,181.86,153.24,200.34,7,168.42,Plowhorse
+Paneer Butter Masala Rice Bowl,COMBO MAINS / 1 PERSON MEAL / MINI MEALS,D167,2,219.00,28.68,197.10,168.42,57.37,7,168.42,Puzzle
+Fast Track Delux Mini Meal / Special Thali,COMBO MAINS / 1 PERSON MEAL / MINI MEALS,D107,38,267.46,69.79,268.98,199.19,2652.03,7,168.42,Star
+CHINESE COMBO ( For 2 ) (Fried Rice),COMBOS,,1,1.00,0.00,1.00,1.00,0.00,1.5,324.105,Dog
+Chole Kulche + Tawa Pulao + Raita,COMBOS,D9002,73,436.64,73.68,226.98,153.30,5378.46,1.5,324.105,Plowhorse
+Veg Dum Biryani + Raita + Gulab Jamun,COMBOS,D9031,69,426.21,101.09,213.27,112.18,6974.87,1.5,324.105,Plowhorse
+Friends Starter Box ( For 2 ),COMBOS,DD48,6,389.00,108.83,312.96,204.13,652.99,1.5,324.105,Plowhorse
+Family Veg Feast,COMBOS,DD21,1,999.00,149.08,999.00,849.92,149.08,1.5,324.105,Puzzle
+Friends Starter Box ( For 3 ),COMBOS,D9028,1,599.00,0.00,599.00,599.00,0.00,1.5,324.105,Puzzle
+North Indian Craving Combo,COMBOS,DD45,1,649.00,97.33,541.41,444.08,97.33,1.5,324.105,Puzzle
+Starter Box ( For 3 ),COMBOS,D9028,2,599.00,0.00,599.00,599.00,0.00,1.5,324.105,Star
+Chilly Paneer + Veg Fried Rice,COMBOS CHINESE / NORTH INDIAN / STARTERS,D9034,3,439.00,80.15,296.85,216.70,240.45,1,219,Plowhorse
+Noodles / Fried Rice With Manchurian Greavy (Noodles),COMBOS CHINESE / NORTH INDIAN / STARTERS,,1,339.00,0.00,339.00,339.00,0.00,1,219,Star
+Paneer Starter Craving,COMBOS CHINESE / NORTH INDIAN / STARTERS,,1,369.00,0.00,219.00,219.00,0.00,1,219,Star
+Choco Cold Coffee,Cold Coffee,D128,34,165.21,69.00,134.66,65.66,2346.00,37,79.96000000000001,Dog
+Brownie Cold Coffee,Cold Coffee,D129,51,180.71,74.70,153.85,79.15,3809.70,37,79.96000000000001,Plowhorse
+Chocolate Oreo Shake,Cold Coffee,D132,40,148.44,68.30,138.66,70.36,2732.00,37,79.96000000000001,Plowhorse
+Strawberry Shake,Cold Coffee,D136,14,138.23,35.38,133.60,98.22,495.32,37,79.96000000000001,Puzzle
+Thick Cold Coffee,Cold Coffee,DD6,8,139.00,47.05,133.79,86.74,376.40,37,79.96000000000001,Puzzle
+Cold Coffee,Cold Coffee,D127,205,138.42,39.30,120.07,80.77,8056.50,37,79.96000000000001,Star
+Gulab Jamun,Dessert,D103,138,77.58,35.00,22.79,-12.21,4830.00,71,46.175000000000004,Plowhorse
+Classic Choco Brownie,Dessert,D101,4,129.00,4.53,109.09,104.56,18.12,71,46.175000000000004,Puzzle
+Fanta,Drinks ( Beverages ),D089,21,30.00,17.50,29.43,11.93,367.50,29,23.99,Dog
+Diet Coke,Drinks ( Beverages ),D9008,2,45.00,17.50,40.50,23.00,35.00,29,23.99,Dog
+Water Bottle,Drinks ( Beverages ),D9033,1470,20.00,8.00,19.34,11.34,11760.00,29,23.99,Plowhorse
+Coke,Drinks ( Beverages ),D089,166,30.00,17.50,27.90,10.40,2905.00,29,23.99,Plowhorse
+Thumbsup,Drinks ( Beverages ),D125,96,30.00,17.50,28.03,10.53,1680.00,29,23.99,Plowhorse
+Sprite,Drinks ( Beverages ),D089,61,30.00,17.50,28.55,11.05,1067.50,29,23.99,Plowhorse
+Small Water,Drinks ( Beverages ),D9027,51,12.00,5.00,11.81,6.81,255.00,29,23.99,Plowhorse
+Diet Coke 300 Ml,Drinks ( Beverages ),D9009,18,69.23,17.50,65.95,48.45,315.00,29,23.99,Puzzle
+Coke Float,Drinks ( Beverages ),D122,13,94.00,25.25,89.28,64.03,328.25,29,23.99,Puzzle
+Peach Iced Tea,Drinks ( Beverages ),D121,12,82.64,13.00,79.28,66.28,156.00,29,23.99,Puzzle
+Classic Lassi,Drinks ( Beverages ),D9003,6,84.00,15.00,66.85,51.85,90.00,29,23.99,Puzzle
+Red Bull,Drinks ( Beverages ),D9025,3,160.00,120.00,143.99,23.99,360.00,29,23.99,Puzzle
+Virgin Mojito,Drinks ( Beverages ),D123,46,114.00,36.21,111.22,75.01,1665.66,29,23.99,Star
+Lemon Soda,Drinks ( Beverages ),D088,41,62.14,13.00,58.37,45.37,533.00,29,23.99,Star
+Blue Ocean Mojito,Drinks ( Beverages ),D124,29,117.00,31.13,112.87,81.74,902.65,29,23.99,Star
+Black Coffee,Hot Coffee,D117,11,49.00,39.30,45.27,5.97,432.30,30,11.005,Dog
+Classic Hot Coffee,Hot Coffee,D118,133,49.00,39.30,47.16,7.86,5226.90,30,11.005,Plowhorse
+Tea,Hot Coffee,D120,11,29.00,13.00,27.15,14.15,143.00,30,11.005,Puzzle
+Cappuccino,Hot Coffee,D119,49,69.00,39.30,67.45,28.15,1925.70,30,11.005,Star
+Jain Dal Fry,JAIN SPECIAL,D062,1,179.00,27.45,179.00,151.55,27.45,8.5,185.23000000000002,Dog
+Jain Mix Veg,JAIN SPECIAL,D059,13,213.44,64.44,194.02,129.58,837.67,8.5,185.23000000000002,Plowhorse
+Jain Paneer Butter Masala,JAIN SPECIAL,D039,8,332.63,71.55,298.04,226.49,572.42,8.5,185.23000000000002,Puzzle
+Jain Kadhai Paneer,JAIN SPECIAL,D040,9,333.33,57.53,276.45,218.91,517.81,8.5,185.23000000000002,Star
+Jain Paneer Tikka,JAIN STARTER,D018,2,298.50,80.80,201.00,120.20,161.60,1.5,126.42500000000001,Plowhorse
+Jain Fried Rice,JAIN STARTER,D034,1,189.00,37.45,170.10,132.65,37.45,1.5,126.42500000000001,Puzzle
+Fast Track Mini Meal,MEALS,D108,57,231.45,46.92,165.75,118.83,2674.50,59,141.92,Dog
+Paneer Butter Masala Bowl,MEALS,D167,54,236.92,28.68,168.82,140.14,1548.95,59,141.92,Dog
+Paneer Punjabi Rice Bowl,MEALS,D168,78,230.91,48.99,166.23,117.23,3821.27,59,141.92,Plowhorse
+Paneer Butter Masala Rice,MEALS,D167,12,199.00,28.68,184.08,155.39,344.21,59,141.92,Puzzle
+Fast Track Delux Mini Meal,MEALS,D107,108,292.19,69.79,213.49,143.70,7537.35,59,141.92,Star
+Skywalk Special Veg Thali,MEALS,DD47,61,380.83,69.79,331.72,261.93,4257.21,59,141.92,Star
+Manchurian Noodles (full),Noodles & Fried Rice,D031-F,3,325.67,40.87,215.24,174.37,122.61,6,175.93,Dog
+Paneer Fried Rice (full),Noodles & Fried Rice,D036-F,1,259.00,45.00,144.06,99.06,45.00,6,175.93,Dog
+Veg Fried Rice.,Noodles & Fried Rice,D034,307,200.96,37.45,144.01,106.56,11497.15,6,175.93,Plowhorse
+Paneer Fried Rice,Noodles & Fried Rice,D036,296,227.29,39.20,171.56,132.36,11603.20,6,175.93,Plowhorse
+Hakka Noodles,Noodles & Fried Rice,D027,251,203.48,34.90,165.19,130.29,8759.17,6,175.93,Plowhorse
+Manchurian Noodles,Noodles & Fried Rice,D031,161,227.57,40.87,176.54,135.67,6579.97,6,175.93,Plowhorse
+Veg Fried Rice,Noodles & Fried Rice,D034,74,179.82,37.45,175.24,137.79,2771.30,6,175.93,Plowhorse
+Schezwan Noodles,Noodles & Fried Rice,D029,73,215.68,41.40,170.97,129.57,3021.99,6,175.93,Plowhorse
+Chili Garlic Noodles,Noodles & Fried Rice,D025,65,224.40,30.40,179.86,149.46,1975.81,6,175.93,Plowhorse
+Manchurian Fried Rice,Noodles & Fried Rice,D037,41,187.89,56.07,183.46,127.39,2298.89,6,175.93,Plowhorse
+Chili Garlic Noodlesula,Noodles & Fried Rice,D025,27,181.40,30.40,175.84,145.45,820.72,6,175.93,Plowhorse
+Paneer Noodles,Noodles & Fried Rice,D028,26,236.27,36.50,193.63,157.14,948.92,6,175.93,Plowhorse
+Veg Noodls,Noodles & Fried Rice,D026,22,169.00,30.40,165.37,134.97,668.74,6,175.93,Plowhorse
+Schezwan Fried Rice,Noodles & Fried Rice,D035,21,187.57,34.20,181.41,147.21,718.20,6,175.93,Plowhorse
+Veg Noodles,Noodles & Fried Rice,D026,17,176.65,30.40,172.55,142.16,516.75,6,175.93,Plowhorse
+Manchurian Fried Rice (full),Noodles & Fried Rice,D037-F,13,249.00,56.07,168.34,112.27,728.92,6,175.93,Plowhorse
+Cocktaill Rice (650ml),Noodles & Fried Rice,D032,6,245.67,39.19,182.28,143.09,235.17,6,175.93,Plowhorse
+Paneer Schezwan Fried Rice,Noodles & Fried Rice,D185,6,194.00,50.20,190.85,140.65,301.20,6,175.93,Plowhorse
+COCKTAIL RICE,Noodles & Fried Rice,D032,5,259.00,39.19,253.82,214.63,195.97,6,175.93,Puzzle
+Chilly Garlic Noodles (full),Noodles & Fried Rice,D025-F,4,271.50,30.40,222.94,192.55,121.59,6,175.93,Puzzle
+Chinese Manchurian Bowl ( Noodles/rice ) (Fried Rice),Noodles & Fried Rice,,3,249.00,0.00,232.40,232.40,0.00,6,175.93,Puzzle
+Hakka Noodles (full),Noodles & Fried Rice,D027-F,3,249.00,34.90,232.40,197.50,104.69,6,175.93,Puzzle
+Manchurian Bowl ( Noodles/rice ) (Fried Rice),Noodles & Fried Rice,D037,3,285.67,56.07,269.07,213.00,168.21,6,175.93,Puzzle
+Manchurian Bowl ( Noodles/rice ) (Noodles),Noodles & Fried Rice,D031,2,249.00,40.87,249.00,208.13,81.74,6,175.93,Puzzle
+SCHEZWAN FRIED RICE (full),Noodles & Fried Rice,D035-F,2,239.00,34.20,239.00,204.80,68.40,6,175.93,Puzzle
+CHINSE MANCHURIAN BOWL,Noodles & Fried Rice,,1,249.00,0.00,249.00,249.00,0.00,6,175.93,Puzzle
+Chinese Manchurian Bowl ( Noodles/rice ) (Noodles),Noodles & Fried Rice,,1,249.00,0.00,249.00,249.00,0.00,6,175.93,Puzzle
+Chinese Manchurian Bowl (Fried Rice),Noodles & Fried Rice,,1,249.00,0.00,179.00,179.00,0.00,6,175.93,Puzzle
+MANCHURIAN NOODLES (full),Noodles & Fried Rice,D031-F,1,259.00,40.87,233.10,192.23,40.87,6,175.93,Puzzle
+PANEER FRIED RICE (full),Noodles & Fried Rice,D036-F,1,259.00,45.00,259.00,214.00,45.00,6,175.93,Puzzle
+PANEER SCHEZWAN NOODLES (full),Noodles & Fried Rice,,1,239.00,0.00,239.00,239.00,0.00,6,175.93,Puzzle
+Schezwan Fried Rice (full),Noodles & Fried Rice,D035-F,1,239.00,34.20,239.00,204.80,34.20,6,175.93,Puzzle
+VEG FRIED RICE (full),Noodles & Fried Rice,D034-F,1,239.00,37.45,239.00,201.55,37.45,6,175.93,Puzzle
+Cocktaill Rice,Noodles & Fried Rice,D032,12,239.00,39.19,216.69,177.49,470.34,6,175.93,Star
+Chilly Garlic Noodles  (full),Noodles & Fried Rice,D025-F,8,249.00,30.40,242.78,212.38,243.18,6,175.93,Star
+MANCHURIAN FRIED RICE (full),Noodles & Fried Rice,D037-F,6,249.00,56.07,236.55,180.48,336.42,6,175.93,Star
+ADDON KULCHA / BHATURA (BHATURA),North Indian (Chole Bhature & Parathas n more),,3,40.00,0.00,37.33,37.33,0.00,44,82.63,Dog
+Addon Bhatura (BHATURA),North Indian (Chole Bhature & Parathas n more),,2,40.00,0.00,19.94,19.94,0.00,44,82.63,Dog
+Addon Bhatura (Bhatura),North Indian (Chole Bhature & Parathas n more),,2,40.00,0.00,32.53,32.53,0.00,44,82.63,Dog
+Addon Bhatura (KULCHA),North Indian (Chole Bhature & Parathas n more),,2,40.00,0.00,30.64,30.64,0.00,44,82.63,Dog
+Mix Veg Paratha,North Indian (Chole Bhature & Parathas n more),D007,44,129.49,29.78,90.07,60.29,1310.23,44,82.63,Plowhorse
+Onion Paratha,North Indian (Chole Bhature & Parathas n more),D005,9,103.29,12.40,97.83,85.44,111.56,44,82.63,Puzzle
+Chole Kulche,North Indian (Chole Bhature & Parathas n more),D001,519,203.33,7.77,143.52,135.75,4034.76,44,82.63,Star
+Chole Bhature,North Indian (Chole Bhature & Parathas n more),D002,373,206.01,25.20,145.96,120.75,9400.68,44,82.63,Star
+Aloo Paratha,North Indian (Chole Bhature & Parathas n more),D006,225,126.26,3.06,94.36,91.30,688.50,44,82.63,Star
+Paneer Paratha,North Indian (Chole Bhature & Parathas n more),D009,202,147.85,26.61,109.24,82.63,5374.82,44,82.63,Star
+Aloo Lehsuni Paratha,North Indian (Chole Bhature & Parathas n more),D008,163,132.29,10.01,104.37,94.36,1631.30,44,82.63,Star
+Container 1,OTHERS,D9005,93,10.00,5.00,9.73,4.73,465.00,59,6.865,Plowhorse
+Add On 3,OTHERS,D10201,74,29.56,24.50,27.73,3.23,1813.00,59,6.865,Plowhorse
+Container 2,OTHERS,D9006,44,20.00,10.00,19.39,9.39,440.00,59,6.865,Puzzle
+Paneer,OTHERS,D9020,1,29.00,20.00,29.00,9.00,20.00,59,6.865,Puzzle
+Paneer Cheese Masala,Paneer Main course,D9021,22,289.95,57.53,251.98,194.45,1265.75,27,204.305,Dog
+Mutter Paneer,Paneer Main course,D049,17,269.00,70.09,267.54,197.45,1191.51,27,204.305,Dog
+Paneer Do Pyaza,Paneer Main course,D9022,9,265.67,57.53,253.93,196.40,517.81,27,204.305,Dog
+Lehsuni Palak Corn,Paneer Main course,D9017,2,229.00,32.47,229.00,196.53,64.94,27,204.305,Dog
+Paneer Butter Masala,Paneer Main course,D039,443,293.42,71.55,239.99,168.44,31697.54,27,204.305,Plowhorse
+Kadhhai Paneer,Paneer Main course,D040,301,295.95,57.53,254.13,196.59,17317.82,27,204.305,Plowhorse
+Paneer Kolhapuri,Paneer Main course,D047,172,293.01,75.51,241.95,166.44,12987.79,27,204.305,Plowhorse
+Paneer Tikka Masala,Paneer Main course,D042,153,318.04,74.86,277.80,202.93,11454.15,27,204.305,Plowhorse
+Paneer Lababdar,Paneer Main course,D041,122,301.74,101.74,256.51,154.76,12412.80,27,204.305,Plowhorse
+Paneer Punjabi,Paneer Main course,D045,67,296.69,75.29,255.24,179.95,5044.46,27,204.305,Plowhorse
+Paneer Tawa Masala,Paneer Main course,D050,22,300.00,74.52,285.59,211.07,1639.44,27,204.305,Puzzle
+Lahsuni Paner,Paneer Main course,D046,17,310.18,32.47,241.94,209.47,551.96,27,204.305,Puzzle
+Paneer Takatak,Paneer Main course,D9024,13,280.67,57.53,263.22,205.68,747.95,27,204.305,Puzzle
+Paneer Bhurji,Paneer Main course,D039,4,329.00,71.55,312.55,241.00,286.21,27,204.305,Puzzle
+Paneer Khurchan,Paneer Main course,D042,1,329.00,74.86,296.10,221.24,74.86,27,204.305,Puzzle
+Paneer Angara,Paneer Main course,D051,201,302.59,46.91,269.90,222.99,9428.59,27,204.305,Star
+Palak Paneer,Paneer Main course,D9019,57,311.59,32.47,265.97,233.50,1850.69,27,204.305,Star
+Paneer Kofta,Paneer Main course,D9023,29,316.04,51.15,272.30,221.15,1483.34,27,204.305,Star
+Lahsuni Paneer,Paneer Main course,D046,27,269.00,32.47,257.02,224.56,876.64,27,204.305,Star
+Shahi Paneer,Paneer Main course,D048,27,315.07,64.46,270.94,206.48,1740.44,27,204.305,Star
+Margherita Pizza,Pasta & Pizzas,D142,18,184.24,105.41,176.94,71.53,1897.33,26,99.83500000000001,Dog
+Loaded Pizza [Regular],Pasta & Pizzas,D144,14,324.31,117.40,205.67,88.27,1643.64,26,99.83500000000001,Dog
+Cheese Corn Pizza [Regular],Pasta & Pizzas,D141,9,262.22,110.72,172.52,61.80,996.51,26,99.83500000000001,Dog
+Margherita Pizza [Regular],Pasta & Pizzas,D142,4,249.00,105.41,162.00,56.59,421.63,26,99.83500000000001,Dog
+Peri Peri Pizza [Regular],Pasta & Pizzas,D143,2,254.00,53.28,150.90,97.62,106.55,26,99.83500000000001,Dog
+Veg Pizza [Regular],Pasta & Pizzas,D139,1,279.00,106.02,139.00,32.98,106.02,26,99.83500000000001,Dog
+Paneer Makhani Pizza [Regular],Pasta & Pizzas,D140,66,332.18,143.43,161.01,17.57,9466.45,26,99.83500000000001,Plowhorse
+Cheese Corn Pizza,Pasta & Pizzas,D141,56,186.39,110.72,178.78,68.06,6200.49,26,99.83500000000001,Plowhorse
+Paneer Makhani Pizza,Pasta & Pizzas,D140,44,220.19,143.43,215.80,72.37,6310.96,26,99.83500000000001,Plowhorse
+Arrabiata Pasta (red Sause),Pasta & Pizzas,D160,43,249.93,107.97,207.02,99.05,4642.85,26,99.83500000000001,Plowhorse
+Veg Pizza,Pasta & Pizzas,D139,30,198.31,106.02,193.49,87.48,3180.54,26,99.83500000000001,Plowhorse
+Paneer Schezwan Pizza,Pasta & Pizzas,D145,22,216.27,84.30,208.69,124.39,1854.62,26,99.83500000000001,Puzzle
+Cheese Corn Pizza (Regular),Pasta & Pizzas,D141,19,276.11,110.72,219.08,108.36,2103.74,26,99.83500000000001,Puzzle
+Margherita Pizza (Regular),Pasta & Pizzas,D142,12,303.27,105.41,265.95,160.54,1264.88,26,99.83500000000001,Puzzle
+Peri Peri Pizza (Regular),Pasta & Pizzas,D143,12,281.42,53.28,224.58,171.30,639.31,26,99.83500000000001,Puzzle
+Loaded Pizza (Regular),Pasta & Pizzas,D144,2,294.00,117.40,232.40,115.00,234.81,26,99.83500000000001,Puzzle
+Alfredo Pasta (white Sause),Pasta & Pizzas,D159,225,254.02,97.78,217.07,119.29,22000.43,26,99.83500000000001,Star
+Paneer Makhani Pizza (Regular),Pasta & Pizzas,D140,44,345.05,143.43,290.40,146.97,6310.96,26,99.83500000000001,Star
+Pink Sause Pasta,Pasta & Pizzas,D161,42,265.43,105.73,232.26,126.53,4440.75,26,99.83500000000001,Star
+Peri Peri Pizza,Pasta & Pizzas,D143,36,184.00,53.28,175.98,122.70,1917.94,26,99.83500000000001,Star
+Veg Pizza (Regular),Pasta & Pizzas,D139,35,267.18,106.02,206.64,100.62,3710.63,26,99.83500000000001,Star
+Loaded Pizza,Pasta & Pizzas,D144,30,226.93,117.40,221.62,104.22,3522.08,26,99.83500000000001,Star
+Masala Papad,Salad - Papad - Raita,D067,7,54.80,16.49,43.88,27.39,115.43,23.5,35.31,Dog
+Kachumbar Salad,Salad - Papad - Raita,D082,2,69.00,40.85,69.00,28.15,81.70,23.5,35.31,Dog
+Kachumber Salad,Salad - Papad - Raita,D082,2,89.00,40.85,57.85,17.00,81.70,23.5,35.31,Dog
+Fried Masala Papad,Salad - Papad - Raita,D067,424,52.30,16.49,50.31,33.82,6991.76,23.5,35.31,Plowhorse
+Roasted Papad,Salad - Papad - Raita,D065,117,33.49,8.00,29.89,21.89,936.00,23.5,35.31,Plowhorse
+Mix Raita,Salad - Papad - Raita,D085,64,72.87,35.85,60.42,24.57,2294.40,23.5,35.31,Plowhorse
+Fried Papad,Salad - Papad - Raita,D066,52,36.94,8.00,34.23,26.23,416.00,23.5,35.31,Plowhorse
+Green Salad,Salad - Papad - Raita,D081,24,68.68,45.00,65.40,20.40,1080.00,23.5,35.31,Plowhorse
+Roasted Masala Papad,Salad - Papad - Raita,D067,23,55.00,16.49,53.33,36.84,379.27,23.5,35.31,Puzzle
+Dahi Kachumber,Salad - Papad - Raita,D083,11,96.91,30.70,85.47,54.77,337.70,23.5,35.31,Puzzle
+Curd,Salad - Papad - Raita,D084,5,63.80,21.60,58.40,36.80,108.00,23.5,35.31,Puzzle
+Roasted Masala Papad(masala Alg Se),Salad - Papad - Raita,D065,2,55.00,8.00,55.00,47.00,16.00,23.5,35.31,Puzzle
+Chola Mashal Salad,Salad - Papad - Raita,D9001,1,99.00,45.00,99.00,54.00,45.00,23.5,35.31,Puzzle
+Butter Milk,Salad - Papad - Raita,D087,80,62.51,13.00,60.33,47.33,1040.00,23.5,35.31,Star
+Boondi Raita,Salad - Papad - Raita,D086,55,70.31,23.70,60.82,37.12,1303.50,23.5,35.31,Star
+Fried Masala Papad ( Masala Alg Se),Salad - Papad - Raita,D067,42,55.00,16.49,53.95,37.46,692.58,23.5,35.31,Star
+Ice Cream Mango,Shakes & Desserts,D104,28,39.46,33.85,37.30,3.45,947.80,31,73.53,Dog
+Gulab Jamun With Ice Cream,Shakes & Desserts,D105,17,82.73,47.50,76.59,29.09,807.50,31,73.53,Dog
+Chocolate Brownie Shake,Shakes & Desserts,D134,75,174.38,99.80,153.51,53.71,7485.00,31,73.53,Plowhorse
+Ice Cream Chocolate,Shakes & Desserts,D104,64,39.50,33.85,37.23,3.38,2166.40,31,73.53,Plowhorse
+Ice Cream Vanilla,Shakes & Desserts,D104,33,39.44,33.85,38.30,4.45,1117.05,31,73.53,Plowhorse
+Kit Kat Shake,Shakes & Desserts,D133,31,173.48,87.11,142.53,55.42,2700.40,31,73.53,Plowhorse
+Mango Shake,Shakes & Desserts,D138,20,172.28,65.88,155.55,89.67,1317.60,31,73.53,Puzzle
+Sizzling Brownie,Shakes & Desserts,D106,13,218.09,78.03,211.42,133.40,1014.33,31,73.53,Puzzle
+Hazelnut Cold Coffee,Shakes & Desserts,D130,11,169.00,45.30,159.57,114.27,498.30,31,73.53,Puzzle
+Brownie With Chocolate Sauce,Shakes & Desserts,D101,10,147.00,4.53,125.14,120.61,45.30,31,73.53,Puzzle
+Classic Chocolate Shake,Shakes & Desserts,D131,75,158.53,68.30,141.83,73.53,5122.50,31,73.53,Star
+Hot Brownie With Ice Cream,Shakes & Desserts,D102,40,164.00,79.40,155.71,76.31,3176.00,31,73.53,Star
+Blueberry Shake,Shakes & Desserts,D137,34,166.59,44.38,142.47,98.09,1508.92,31,73.53,Star
+Plain Maggi,"Snacks ( Fries ,Nachos & Maggi)",D162,13,88.09,31.00,84.14,53.14,403.00,21,74.88,Dog
+Peri Peri Maggi,"Snacks ( Fries ,Nachos & Maggi)",D163,10,145.60,49.20,115.27,66.07,492.00,21,74.88,Dog
+Cheese Corn Maggi,"Snacks ( Fries ,Nachos & Maggi)",D164,7,145.86,44.92,119.34,74.42,314.44,21,74.88,Dog
+Classic Nachos,"Snacks ( Fries ,Nachos & Maggi)",D115,2,129.00,47.70,90.40,42.70,95.40,21,74.88,Dog
+Salted Fries,"Snacks ( Fries ,Nachos & Maggi)",D114,73,119.29,43.80,115.62,71.82,3197.40,21,74.88,Plowhorse
+Punjabi Maggi,"Snacks ( Fries ,Nachos & Maggi)",D166,16,170.00,59.84,135.61,75.77,957.44,21,74.88,Puzzle
+Peri Peri Fries,"Snacks ( Fries ,Nachos & Maggi)",D112,282,150.38,50.60,125.48,74.88,14269.20,21,74.88,Star
+Mexican Loaded Cheese Nachos,"Snacks ( Fries ,Nachos & Maggi)",D116,55,180.67,47.70,161.19,113.49,2623.50,21,74.88,Star
+Cheese Fries,"Snacks ( Fries ,Nachos & Maggi)",D113,49,171.84,47.70,137.78,90.08,2337.30,21,74.88,Star
+Classic French Fries,"Snacks ( Fries ,Nachos & Maggi)",D114,37,154.15,43.80,119.42,75.62,1620.60,21,74.88,Star
+Vegetable Maggi,"Snacks ( Fries ,Nachos & Maggi)",D165,21,137.57,41.46,125.03,83.57,870.66,21,74.88,Star
+Tomato Soup,Soup,D021,38,149.00,26.29,147.04,120.75,998.94,53,137.33,Dog
+Manchow Soup,Soup,D023,162,159.00,17.06,154.39,137.33,2763.72,53,137.33,Star
+Hot And Sour Soup,Soup,D022,53,159.00,16.22,156.00,139.78,859.66,53,137.33,Star
+Manchurian (Dry),Starters,D011,74,218.72,71.38,165.16,93.78,5282.21,84,109.875,Dog
+Manchurian (Gravy),Starters,D011,62,217.71,71.38,173.06,101.68,4425.63,84,109.875,Dog
+Paneer Crispy,Starters,D9035,32,209.00,140.38,141.80,1.42,4492.20,84,109.875,Dog
+Gobi Manchurian,Starters,D016,12,179.00,71.38,107.40,36.02,856.57,84,109.875,Dog
+Crispy Veg,Starters,D010,1033,208.14,76.38,164.66,88.28,78901.99,84,109.875,Plowhorse
+Manchurian (Semi Gravy),Starters,D011,226,217.20,71.38,172.23,100.85,16132.15,84,109.875,Plowhorse
+Hara Bhara Kebab,Starters,D017,144,204.00,184.78,178.13,-6.66,26608.52,84,109.875,Plowhorse
+Honey Chilli Potato,Starters,D012,135,237.43,69.70,167.06,97.36,9409.50,84,109.875,Plowhorse
+Honey Chilly Potato,Starters,D012,71,200.38,69.70,187.77,118.07,4948.70,84,109.875,Puzzle
+Paneer 65,Starters,D014,50,228.52,40.68,204.89,164.21,2034.00,84,109.875,Puzzle
+Chilly Paneer (Dry),Starters,D013,48,230.16,42.70,187.58,144.88,2049.60,84,109.875,Puzzle
+Chilly Paneer (Gravy),Starters,D013,40,228.97,42.70,193.55,150.85,1708.00,84,109.875,Puzzle
+Chilly Paneer (Semi Gravy),Starters,D013,218,224.57,42.70,188.36,145.66,9308.60,84,109.875,Star
+Paneer Tikka,Starters,D018,146,228.78,80.80,199.73,118.93,11796.80,84,109.875,Star
+Chilly Mushroom,Starters,D182,100,242.31,40.10,203.89,163.79,4010.00,84,109.875,Star
+Crispy Corn,Starters,D015,94,199.00,19.92,191.59,171.67,1872.48,84,109.875,Star
+Aloo Gobi Mutter,Veg Main Course,D057,18,162.89,30.33,136.71,106.37,546.00,20,142.74,Dog
+Corn Palak,Veg Main Course,D9007,16,227.13,32.47,155.91,123.44,519.49,20,142.74,Dog
+Half Dal Tadka,Veg Main Course,D9013,12,129.00,15.06,125.24,110.18,180.68,20,142.74,Dog
+Mix Veg,Veg Main Course,D059,191,207.88,64.44,158.01,93.58,12307.24,20,142.74,Plowhorse
+Veg Kolhapuri,Veg Main Course,D060,166,211.53,47.89,169.15,121.26,7949.81,20,142.74,Plowhorse
+Veg Kofta,Veg Main Course,D054,101,230.01,51.15,180.08,128.93,5166.12,20,142.74,Plowhorse
+Sev Tamatar,Veg Main Course,D058,93,192.56,52.73,155.47,102.74,4903.61,20,142.74,Plowhorse
+Veg Kadhai,Veg Main Course,D052,30,223.48,72.02,197.66,125.64,2160.61,20,142.74,Plowhorse
+Malai Kofta,Veg Main Course,D071,19,317.82,81.68,303.82,222.14,1551.92,20,142.74,Puzzle
+Kaju Curry,Veg Main Course,D072,11,355.00,177.31,331.90,154.59,1950.38,20,142.74,Puzzle
+Aloo Gobi LEHSUNI,Veg Main Course,D057,7,189.00,30.33,186.30,155.97,212.34,20,142.74,Puzzle
+KUMBH KADHAI,Veg Main Course,D052,4,369.00,72.02,350.55,278.53,288.08,20,142.74,Puzzle
+Methi Aloo,Veg Main Course,,2,219.00,0.00,154.99,154.99,0.00,20,142.74,Puzzle
+Mushroom Masala,Veg Main Course,D055,78,297.31,57.53,245.08,187.55,4487.68,20,142.74,Star
+Veg Keema Kasturi,Veg Main Course,D056,53,228.07,64.46,207.20,142.74,3416.42,20,142.74,Star
+Veg Angara,Veg Main Course,D053,24,231.50,46.91,212.69,165.78,1125.80,20,142.74,Star
+MUSHROOM DO PYAZA,Veg Main Course,D055,20,269.00,57.53,263.62,206.09,1150.69,20,142.74,Star

@@ -292,6 +292,34 @@ CREATE TRIGGER raw_materials_storage_touch_last_updated_at
     BEFORE UPDATE ON public.raw_materials_storage
     FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
 
+-- pgNo catalog lines that are direct sale (not kitchen/recipe stock-out)
+CREATE TABLE IF NOT EXISTS public.raw_materials_direct_sale
+(
+    pg_no text COLLATE pg_catalog."default" NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT raw_materials_direct_sale_pkey PRIMARY KEY (pg_no)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_direct_sale OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_direct_sale TO poc;
+
+DROP TRIGGER IF EXISTS raw_materials_direct_sale_touch_last_updated_at ON public.raw_materials_direct_sale;
+CREATE TRIGGER raw_materials_direct_sale_touch_last_updated_at
+    BEFORE UPDATE ON public.raw_materials_direct_sale
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+INSERT INTO public.raw_materials_direct_sale (pg_no)
+VALUES
+    ('96'),
+    ('97'),
+    ('98A'),
+    ('98B'),
+    ('98C'),
+    ('98D'),
+    ('98E')
+ON CONFLICT (pg_no) DO NOTHING;
+
 -- Physical stock verification baseline per pgNo (ACTIVE/RETIRED). Stock view uses latest ACTIVE + movements after baseline_date.
 CREATE TABLE IF NOT EXISTS public.stock_baselines
 (
@@ -344,6 +372,122 @@ GRANT ALL ON TABLE public.kitchen_stock_baselines TO poc;
 CREATE UNIQUE INDEX IF NOT EXISTS kitchen_stock_baselines_one_active_per_pgno
     ON public.kitchen_stock_baselines (TRIM(pgno))
     WHERE LOWER(TRIM(status)) = 'active';
+
+-- Kitchen processed-dish baselines (kitchen_stock_processed_baselines.html; non-D dish_code)
+CREATE TABLE IF NOT EXISTS public.kitchen_stock_processed_baselines
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    dish_code text COLLATE pg_catalog."default" NOT NULL,
+    dish_name text COLLATE pg_catalog."default" NOT NULL,
+    baseline_date date NOT NULL,
+    qty numeric NOT NULL,
+    destination_unit text COLLATE pg_catalog."default" NOT NULL DEFAULT 'gm',
+    verified_by text COLLATE pg_catalog."default",
+    status text COLLATE pg_catalog."default" NOT NULL DEFAULT 'ACTIVE',
+    remarks text COLLATE pg_catalog."default",
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by text COLLATE pg_catalog."default",
+    CONSTRAINT kitchen_stock_processed_baselines_pkey PRIMARY KEY (id),
+    CONSTRAINT kitchen_stock_processed_baselines_status_check
+        CHECK (LOWER(TRIM(status)) IN ('active', 'retired'))
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.kitchen_stock_processed_baselines OWNER TO poc;
+GRANT ALL ON TABLE public.kitchen_stock_processed_baselines TO poc;
+
+CREATE UNIQUE INDEX IF NOT EXISTS kitchen_stock_processed_baselines_one_active_per_dish
+    ON public.kitchen_stock_processed_baselines (TRIM(dish_code))
+    WHERE LOWER(TRIM(status)) = 'active';
+
+DROP TRIGGER IF EXISTS kitchen_stock_processed_baselines_touch_last_updated_at
+    ON public.kitchen_stock_processed_baselines;
+CREATE TRIGGER kitchen_stock_processed_baselines_touch_last_updated_at
+    BEFORE UPDATE ON public.kitchen_stock_processed_baselines
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+-- Saved analyses (analysis_creator.html / analysis.html)
+CREATE TABLE IF NOT EXISTS public.saved_sql_analyses
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    analysis_name text COLLATE pg_catalog."default" NOT NULL,
+    analysis_description text COLLATE pg_catalog."default",
+    sql_query text COLLATE pg_catalog."default" NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT saved_sql_analyses_pkey PRIMARY KEY (id),
+    CONSTRAINT saved_sql_analyses_name_key UNIQUE (analysis_name)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.saved_sql_analyses OWNER TO poc;
+GRANT ALL ON TABLE public.saved_sql_analyses TO poc;
+
+DROP TRIGGER IF EXISTS saved_sql_analyses_touch_last_updated_at ON public.saved_sql_analyses;
+CREATE TRIGGER saved_sql_analyses_touch_last_updated_at
+    BEFORE UPDATE ON public.saved_sql_analyses
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+-- Petpooja expense CSV import (expenses.html)
+CREATE TABLE IF NOT EXISTS public.petpooja_expenses
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    expense_date date NOT NULL,
+    reason text COLLATE pg_catalog."default" NOT NULL,
+    amount_inr numeric(12, 2) NOT NULL,
+    explanation text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    employee text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    paid_from text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT petpooja_expenses_pkey PRIMARY KEY (id)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.petpooja_expenses OWNER TO poc;
+GRANT ALL ON TABLE public.petpooja_expenses TO poc;
+
+CREATE UNIQUE INDEX IF NOT EXISTS petpooja_expenses_line_key
+    ON public.petpooja_expenses (expense_date, reason, amount_inr, explanation);
+
+DROP TRIGGER IF EXISTS petpooja_expenses_touch_last_updated_at ON public.petpooja_expenses;
+CREATE TRIGGER petpooja_expenses_touch_last_updated_at
+    BEFORE UPDATE ON public.petpooja_expenses
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+-- Petpooja executive sales summary (executive_summary.html)
+CREATE TABLE IF NOT EXISTS public.petpooja_executive_summary
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    period_start date NOT NULL,
+    period_end date NOT NULL,
+    section text COLLATE pg_catalog."default" NOT NULL,
+    column1 text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    column2 text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    column3 text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    column4 text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    column5 text COLLATE pg_catalog."default" NOT NULL DEFAULT '',
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT petpooja_executive_summary_pkey PRIMARY KEY (id)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.petpooja_executive_summary OWNER TO poc;
+GRANT ALL ON TABLE public.petpooja_executive_summary TO poc;
+
+CREATE UNIQUE INDEX IF NOT EXISTS petpooja_executive_summary_line_key
+    ON public.petpooja_executive_summary (
+        period_start,
+        period_end,
+        section,
+        column1,
+        column2,
+        column3,
+        column4,
+        column5
+    );
+
+DROP TRIGGER IF EXISTS petpooja_executive_summary_touch_last_updated_at ON public.petpooja_executive_summary;
+CREATE TRIGGER petpooja_executive_summary_touch_last_updated_at
+    BEFORE UPDATE ON public.petpooja_executive_summary
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
 
 -- Table: public.raw_materials_cost (computed rates from purchases + scoop_config)
 CREATE TABLE IF NOT EXISTS public.raw_materials_cost
