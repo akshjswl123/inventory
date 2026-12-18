@@ -155,9 +155,10 @@ services:
       PGMAINTDATABASE: ${PGMAINTDATABASE:-postgres}
       PGUSER: ${PGUSER:-poc}
       PGPASSWORD: ${PGPASSWORD:-poc_secret}
-      PGSSLMODE: ${PGSSLMODE:-}
-      PGSSL: ${PGSSL:-}
-      DATABASE_URL: ${DATABASE_URL:-}
+      # Neon only — set in .env when using managed Postgres (do not set empty; breaks pg_dump)
+      # PGSSLMODE: ${PGSSLMODE}
+      # PGSSL: ${PGSSL}
+      # DATABASE_URL: ${DATABASE_URL}
     ports:
       - "3050:3000"
     depends_on:
@@ -174,7 +175,7 @@ services:
     volumes:
       - ./excel-csv/site:/usr/share/nginx/html:ro
 
-  # MCP: read-only SQL (Streamable HTTP). Publish: MCP_HTTP_BIND:MCP_HTTP_PORT in .env (see .env.example).
+  # MCP: read-only SQL (Streamable HTTP). Publish: MCP_HTTP_BIND:MCP_HTTP_PORT in .env1 (see .env1.example).
   postgres-mcp:
     build:
       context: ./mcp
