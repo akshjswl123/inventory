@@ -131,6 +131,46 @@
       }));
   }
 
+  function scoopPickerCatalogForMaterial(catalog, catalogIndex, pickerCatalog) {
+    const mat = catalog != null && catalogIndex !== '' && catalogIndex != null
+      ? catalog[+catalogIndex]
+      : null;
+    if (!mat) return [];
+    const pgNo = String(mat.pgNo || '').trim();
+    const itemname = mat.itemname;
+    return (pickerCatalog || []).filter(s => {
+      const sPg = s.pgNo != null ? String(s.pgNo).trim() : '';
+      if (sPg && pgNo) return sPg === pgNo;
+      return (s.itemname || '') === itemname;
+    });
+  }
+
+  /** Bill In scoop dropdown: prefer pgNo match (v2); legacy rows match catalog itemname. */
+  function scoopInCatalogForMaterial(catalog, catalogIndex, scoopInCatalog) {
+    return scoopPickerCatalogForMaterial(catalog, catalogIndex, scoopInCatalog);
+  }
+
+  /** Inventory Out scoop dropdown: same pgNo-first rule as Bill In. */
+  function scoopOutCatalogForMaterial(catalog, catalogIndex, scoopOutCatalog) {
+    return scoopPickerCatalogForMaterial(catalog, catalogIndex, scoopOutCatalog);
+  }
+
+  /** Recipe Maker raw-ingredient scoops: pgNo-first (v2 RECIPE_SCOOP_CATALOG). */
+  function scoopRecipeCatalogForMaterial(recipeCatalog, catalogIndex, recipeScoopCatalog) {
+    const mat = recipeCatalog != null && catalogIndex !== '' && catalogIndex != null
+      ? recipeCatalog[+catalogIndex]
+      : null;
+    if (!mat) return [];
+    const pgNo = String(mat.pgNo || '').trim();
+    const itemname = mat.recipeItemName || mat.itemname || '';
+    return (recipeScoopCatalog || []).filter(s => {
+      const sPg = s.pgNo != null ? String(s.pgNo).trim() : '';
+      if (sPg && pgNo) return sPg === pgNo;
+      const legacyName = s.recipeItemName || s.itemname || '';
+      return legacyName === itemname;
+    });
+  }
+
   function buildRecipeScoopCatalog(rows) {
     return rows
       .filter(r => endsWithSuffix(r.scoop_name, '_reciepe') || endsWithSuffix(r.scoop_name, '_recipe'))
@@ -165,12 +205,11 @@
     return rawName || rawId;
   }
 
-  /** Scoops valid for Recipe Maker “Dish Out” (excludes purchase/inventory; keeps portion, recipe, custom e.g. _peda). */
+  /** Dish-out picker: dishes_out wires only (not reciepe / in / inventory). */
   function isDishOutPickerScoop(scoopName) {
     const s = String(scoopName || '').toLowerCase();
     if (!s) return false;
-    if (endsWithSuffix(s, '_in') || endsWithSuffix(s, '_inventory')) return false;
-    if (endsWithSuffix(s, '_out') && !endsWithSuffix(s, '_1_portion')) return false;
+    if (endsWithSuffix(s, '_in') || endsWithSuffix(s, '_inventory') || endsWithSuffix(s, '_reciepe')) return false;
     return true;
   }
 
@@ -262,6 +301,9 @@
     filterScoopRows,
     buildScoopDerivedCatalogs,
     buildScoopCatalog,
+    scoopInCatalogForMaterial,
+    scoopOutCatalogForMaterial,
+    scoopRecipeCatalogForMaterial,
     buildRecipeScoopCatalog,
     buildInventoryCatalog,
     buildDishOutScoopCatalog,

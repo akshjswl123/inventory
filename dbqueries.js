@@ -7,6 +7,8 @@ const os = require('os');
 const path = require('path');
 
 const { buildDefaultScoopConfigRows } = require('./scoopUnitDefaultsBuilder');
+const { sqlRmScoopInWire } = require('./rmScoopBillIn');
+const { loadDishScoopConfigByDishCode, ensureDishScoopDefaults } = require('./dishScoop');
 const { dbEnv, createPoolConfig, sslOptionsFromEnv } = require('./pgPoolConfig');
 
 function assertSafeDbName(name) {
@@ -46,16 +48,20 @@ async function checkDbConnection() {
     };
 }
 
-function pgClientEnv() {
+function pgClientEnv(database) {
     const cfg = dbEnv();
-    return {
+    const env = {
         ...process.env,
         PGHOST: cfg.host,
         PGPORT: String(cfg.port),
         PGUSER: cfg.user,
         PGPASSWORD: cfg.password,
-        PGDATABASE: cfg.maintenanceDatabase
+        PGDATABASE: database || cfg.maintenanceDatabase
     };
+    // libpq rejects PGSSLMODE="" (compose often sets the var empty for local Docker).
+    if (!String(env.PGSSLMODE || '').trim()) delete env.PGSSLMODE;
+    if (!String(env.PGSSL || '').trim()) delete env.PGSSL;
+    return env;
 }
 
 function runPgCmd(cmd, args) {
@@ -287,6 +293,28 @@ async function saveOrder(orderData) {
                         unnest($8::text[])`,
                 [orderId, names, pgnos, scoops, qtys, rates, totals, comments]
             );
+            await client.query(
+                `UPDATE public.order_items oi
+                 SET scoop_id = x.scoop_id
+                 FROM (
+                    SELECT DISTINCT ON (oi2.id) oi2.id, rms.scoop_id
+                    FROM public.order_items oi2
+                    INNER JOIN public.raw_materials_in rmi ON TRIM(rmi.pg_no) = TRIM(oi2.pgno)
+                    INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmi.scoop_id
+                    LEFT JOIN public.raw_material_selected_scoop rss
+                        ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmi.pg_no)
+                    WHERE oi2.order_id = $1
+                      AND LOWER(TRIM(rms.status)) = 'active'
+                      AND LOWER(TRIM(
+                            COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)
+                            || '_' || LOWER(TRIM(rms.scoop_name))
+                            || COALESCE(NULLIF(LOWER(TRIM(rmi.suffix)), ''), '_in')
+                          )) = LOWER(TRIM(oi2.scoopin))
+                    ORDER BY oi2.id, rms.version DESC, rms.scoop_id DESC
+                 ) x
+                 WHERE oi.id = x.id`,
+                [orderId]
+            );
         }
 
         let removedDuplicates = 0;
@@ -480,29 +508,24 @@ lines AS (
         p.purchase_dt,
         p.line_ts,
         p.line_id,
-        LOWER(TRIM(sc.destination_unit)) AS destination_unit,
-        sc.factor,
-        sc.qty_in_grams,
-        sc.qty_in_ml,
-        sc.qty_in_piece
+        LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+        rms.factor,
+        rms.qty_in_grams,
+        rms.qty_in_ml,
+        rms.qty_in_piece
     FROM purchases p
-    INNER JOIN public.scoop_config sc
-        ON sc.scoop_name = p.scoopin
-       AND TRIM(sc.scoop_item_id) = p.pgno
-       AND LOWER(TRIM(sc.scoop_item_name)) = LOWER(TRIM(p.itemname))
-       AND sc.destination_unit IS NOT NULL
-       AND TRIM(sc.destination_unit) <> ''
-       AND COALESCE(sc.unused, false) = false
-       AND sc.version = COALESCE(
-           (
-               SELECT iv.version
-               FROM public.item_versions iv
-               WHERE iv.item_type = 'scoop_config'
-                 AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-               LIMIT 1
-           ),
-           1
-       )
+    LEFT JOIN public.raw_material_selected_scoop rss
+        ON TRIM(rss.pg_no_or_dishcode) = p.pgno
+    INNER JOIN public.raw_materials_in rmi
+        ON TRIM(rmi.pg_no) = p.pgno
+    INNER JOIN public.raw_materials_scoop rms
+        ON rms.scoop_id = rmi.scoop_id
+       AND LOWER(TRIM(rms.status)) = 'active'
+       AND ${sqlRmScoopInWire('rms', 'rmi', 'rss')} = LOWER(TRIM(p.scoopin))
+    INNER JOIN public.raw_materials_destination_unit rdu
+        ON TRIM(rdu.pg_no) = p.pgno
+       AND rdu.destination_unit IS NOT NULL
+       AND TRIM(rdu.destination_unit) <> ''
 ),
 with_units AS (
     SELECT
@@ -884,6 +907,29 @@ async function saveInventoryOut(data) {
             ]);
         }
 
+        await client.query(
+            `UPDATE public.inventory_out_items ioi
+             SET scoop_id = x.scoop_id
+             FROM (
+                SELECT DISTINCT ON (ioi2.id) ioi2.id, rms.scoop_id
+                FROM public.inventory_out_items ioi2
+                INNER JOIN public.raw_materials_out rmo ON TRIM(rmo.pg_no) = TRIM(ioi2.pgno)
+                INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmo.scoop_id
+                LEFT JOIN public.raw_material_selected_scoop rss
+                    ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmo.pg_no)
+                WHERE ioi2.inventory_out_id = $1
+                  AND LOWER(TRIM(rms.status)) = 'active'
+                  AND LOWER(TRIM(
+                        COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)
+                        || '_' || LOWER(TRIM(rms.scoop_name))
+                        || COALESCE(NULLIF(LOWER(TRIM(rmo.suffix)), ''), '_out')
+                      )) = LOWER(TRIM(ioi2.scoop_out))
+                ORDER BY ioi2.id, rms.version DESC, rms.scoop_id DESC
+             ) x
+             WHERE ioi.id = x.id`,
+            [inventoryOutId]
+        );
+
         await client.query('COMMIT');
 
         return {
@@ -944,6 +990,48 @@ async function saveRecipe(data) {
                 recipeVersion
             ]);
             lastId = res.rows[0].id;
+        }
+
+        if (dishcodeForVersion) {
+            await client.query(
+                `UPDATE public.recipe_entries re
+                 SET scoop_id = x.scoop_id
+                 FROM (
+                    SELECT DISTINCT ON (re2.id)
+                        re2.id,
+                        COALESCE(rmw.scoop_id, dw.scoop_id) AS scoop_id
+                    FROM public.recipe_entries re2
+                    LEFT JOIN (
+                        SELECT
+                            TRIM(rmr.pg_no) AS pg_no,
+                            rms.scoop_id,
+                            rms.version,
+                            LOWER(TRIM(
+                                COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)
+                                || '_' || LOWER(TRIM(rms.scoop_name))
+                                || COALESCE(NULLIF(LOWER(TRIM(rmr.suffix)), ''), '_reciepe')
+                            )) AS wire
+                        FROM public.raw_materials_reciepe rmr
+                        INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmr.scoop_id
+                        LEFT JOIN public.raw_material_selected_scoop rss
+                            ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmr.pg_no)
+                        WHERE LOWER(TRIM(rms.status)) = 'active'
+                    ) rmw
+                        ON TRIM(rmw.pg_no) = TRIM(re2."pgNo")
+                       AND rmw.wire = LOWER(TRIM(re2.receipescoop))
+                    LEFT JOIN public.v_dishes_scoop_lookup_wires dw
+                        ON UPPER(TRIM(dw.dish_code)) = UPPER(TRIM(re2."pgNo"))
+                       AND dw.lookup_key IN ('reciepe', 'out')
+                       AND LOWER(TRIM(dw.status)) = 'active'
+                       AND LOWER(TRIM(dw.wire)) = LOWER(TRIM(re2.receipescoop))
+                    WHERE UPPER(TRIM(re2.dishcode)) = UPPER(TRIM($1))
+                      AND re2.version = $2
+                      AND COALESCE(rmw.scoop_id, dw.scoop_id) IS NOT NULL
+                    ORDER BY re2.id, rmw.version DESC NULLS LAST, dw.version DESC NULLS LAST
+                 ) x
+                 WHERE re.id = x.id`,
+                [dishcodeForVersion, recipeVersion]
+            );
         }
 
         await client.query('COMMIT');
@@ -1044,12 +1132,9 @@ async function saveDishes(data) {
                 inserted += 1;
             }
             lastId = res.rows[0].id;
-            scoopConfigCount += await insertDefaultScoopConfigs(
-                client,
-                dishname,
-                dishcode || null,
-                true
-            );
+            if (dishcode) {
+                await ensureDishScoopDefaults(client, dishcode, dishname);
+            }
         }
 
         await client.query('COMMIT');
@@ -1340,18 +1425,11 @@ async function loadScoopConfig(scoopItemName = null) {
     return res.rows;
 }
 
-/** All scoop_config rows for a dish (match scoop_item_id = dish code, e.g. P8). */
+/** Dish scoops from dishes_scoop reciepe lookups. No scoop_config fallback. */
 async function loadScoopConfigByDishCode(dishCode) {
     const code = typeof dishCode === 'string' ? dishCode.trim() : '';
     if (!code) return [];
-    const res = await pool.query(
-        `${SCOOP_CONFIG_LATEST_SELECT}
-         WHERE LOWER(TRIM(scoop_item_id)) = LOWER(TRIM($1))
-           AND scoop_name IS NOT NULL AND TRIM(scoop_name) <> ''
-         ${SCOOP_CONFIG_LATEST_ORDER}`,
-        [code]
-    );
-    return res.rows;
+    return loadDishScoopConfigByDishCode(pool, code);
 }
 
 const { fetchStaticDataBundle } = require('./staticDataQueries');
@@ -1360,7 +1438,8 @@ const {
     validateAndQueryDishCost,
     runDishCostAllToStaging,
     runDishCostRecalculateChangedToStaging,
-    runDishCostDishToStaging
+    runDishCostDishToStaging,
+    listLatestDishCostLines
 } = require('./dishCostWalk');
 const { estimateRawMaterials } = require('./rawMaterialEstimator');
 
@@ -1388,13 +1467,13 @@ function parseIsoDateOnly(value) {
 }
 
 /**
- * Current stock from view current_stock_by_pgno (baseline + in/out after baseline).
+ * Current stock from view current_stock_by_pgno_v2 (v2 scoops; legacy current_stock_by_pgno sunset later).
  * @param {string|null|undefined} pgNo optional filter
  */
 async function fetchCurrentStockByPgno(pgNo) {
     const pgTrim = pgNo != null ? String(pgNo).trim() : '';
     const params = [];
-    let sql = 'SELECT * FROM public.current_stock_by_pgno';
+    let sql = 'SELECT * FROM public.current_stock_by_pgno_v2';
     if (pgTrim) {
         sql += ' WHERE "pgNo" = $1';
         params.push(pgTrim);
@@ -1416,7 +1495,7 @@ const UPSERT_RMC_FROM_ORDERS_SQL_PATH = path.join(
 
 const UPSERT_DISH_COST_FROM_STAGING_SQL_PATH = path.join(
     __dirname,
-    'scripts/useful_queries/upsert_dish_cost_from_staging.sql'
+    'scripts/useful_queries/upsert_dish_cost_from_lines.sql'
 );
 
 const RAW_MATERIALS_COST_PREVIEW_SQL = `
@@ -1433,7 +1512,7 @@ FROM public.dish_cost
 ORDER BY dishname NULLS LAST, dish_code NULLS LAST, id
 LIMIT 500`;
 
-/** Latest dish_total per dish_code (max dish_cost_version) from staging → dish_cost (ON CONFLICT dish_code). */
+/** Latest dish_total per dish_code (max dish_cost_version) from dish_cost_lines → dish_cost (ON CONFLICT dish_code). */
 async function upsertDishCostFromStaging() {
     const upsertSql = fs.readFileSync(UPSERT_DISH_COST_FROM_STAGING_SQL_PATH, 'utf8');
     const client = await pool.connect();
@@ -1592,6 +1671,10 @@ async function recalculateChangedDishCostsToStaging() {
 
 async function calculateDishCostToStagingForDish(dishcode) {
     return runDishCostDishToStaging(pool, dishcode);
+}
+
+async function listDishCostLines(dishcode) {
+    return listLatestDishCostLines(pool, { dishcode });
 }
 
 async function runRawMaterialEstimator(lines) {
@@ -2026,6 +2109,7 @@ module.exports = {
     runSeedData,
     getDbInfo,
     checkDbConnection,
+    pgClientEnv,
     recreateDatabaseFromDump,
     loadRecipeByDish,
     loadRecipeByDishcode,
@@ -2034,6 +2118,7 @@ module.exports = {
     calculateAllDishCostsToStaging,
     recalculateChangedDishCostsToStaging,
     calculateDishCostToStagingForDish,
+    listDishCostLines,
     runRawMaterialEstimator,
     listDishesForCostCalculation,
     ensureItemReportTable,

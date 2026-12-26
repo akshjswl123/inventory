@@ -1,10 +1,10 @@
 SELECT menu_name, CONCAT(menu_name, '_1_portion') FROM public.menuexcel;
 
--- Current stock by pgNo (view: scoop_config like 07_raw_materials_cost.sql)
+-- Current stock by pgNo (live: current_stock_by_pgno_v2; legacy scoop_config view sunset later)
 -- In − out per unit: current_stock_gm, current_stock_ml, current_stock_piece
-SELECT * FROM public.current_stock_by_pgno ORDER BY "pgNo";
+SELECT * FROM public.current_stock_by_pgno_v2 ORDER BY "pgNo";
 
--- Legacy itemname + gm-only (order_items ILIKE) — replaced by current_stock_by_pgno
+-- Legacy itemname + gm-only (order_items ILIKE) — replaced by current_stock_by_pgno_v2
 /*
 WITH qty_in AS (
   SELECT

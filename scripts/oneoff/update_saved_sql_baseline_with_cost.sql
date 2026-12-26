@@ -1,0 +1,4 @@
+-- Refresh store_baseline_with_cost_active and kitchen_baseline_with_cost
+-- from scripts/useful_queries/baseline_stock_value.sql and kitchen_baseline_stock_value.sql
+-- (apply via node UPDATE reading those files, or paste sql_query in analysis_creator).
+-- Default params.baseline_date = 2026-12-14; set NULL::date for latest ACTIVE.

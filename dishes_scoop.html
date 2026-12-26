@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dishes scoop (v2)</title>
+  <style>
+    :root { --primary: #0d6efd; --danger: #dc3545; --ok: #198754; --border: #dee2e6; --muted: #666; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0; padding: 20px 24px 48px; background: #f4f4f8; color: #222; line-height: 1.45;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff; border-radius: 8px; padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
+    .field label { font-size: 12px; font-weight: 600; color: #444; }
+    .field.grow { flex: 1; min-width: 200px; }
+    input, select, textarea {
+      font-size: 13px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; width: 100%;
+    }
+    textarea { min-height: 52px; resize: vertical; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 12px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; vertical-align: middle; }
+    th { background: #f8f9fa; text-align: left; font-weight: 600; }
+    td.num { text-align: right; }
+    .ctx { text-align: center; }
+    .ctx input { width: auto; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.plain { background: #f8f9fa; }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); padding: 6px 10px; }
+    .act-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    #msg { font-size: 12px; margin-left: 8px; color: var(--muted); }
+    #msg.ok { color: var(--ok); }
+    #msg.err { color: var(--danger); }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+    .inactive { color: #888; background: #fafafa; }
+    .wire { font-size: 11px; color: #555; font-family: ui-monospace, Menlo, monospace; }
+    .badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #e7f1ff; }
+    .badge.off { background: #eee; color: #666; }
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    .combo { position: relative; }
+    .combo-list {
+      position: absolute; z-index: 40; left: 0; right: 0; top: 100%; margin-top: 2px;
+      background: #fff; border: 1px solid var(--border); border-radius: 6px;
+      max-height: 220px; overflow-y: auto; display: none; box-shadow: 0 4px 12px rgba(0,0,0,.12);
+    }
+    .combo-list.open { display: block; }
+    .combo-opt {
+      padding: 8px 10px; cursor: pointer; font-size: 13px;
+      display: flex; justify-content: space-between; gap: 10px;
+    }
+    .combo-opt:hover, .combo-opt.active { background: #e7f1ff; }
+    .combo-opt .sec { color: #888; font-size: 11px; flex-shrink: 0; }
+    .combo-empty { padding: 8px 10px; color: #999; font-style: italic; font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dishes scoop (v2)</h1>
+  <p class="sub">
+    One <strong>destination unit</strong> per dish lives on
+    <code>dishes_default_scoop_destination_unit</code>. Dest core is one
+    <code>dishes_scoop</code> row with <code>dishes_reciepe</code> + <code>dishes_out</code>
+    lookups (<code>dishes_reciepe</code>, <code>dishes_out</code>, <code>dishes_inventory</code>).
+    <code>1_portion</code> is a normal core; suffix is the <code>suffix</code> column on that lookup row.
+    No <code>dishes_in</code>.
+    Temp default: <strong>250 gm = 1 portion</strong> (qty 0.5 → 125 gm) until you set per-dish size.
+    Editing factor/qty creates a <strong>new version</strong>; previous row → <code>inactive</code>.
+    <a href="/raw_materials_scoop.html">Raw materials scoop</a> ·
+    <a href="/dish_scoop_fix_recipe_scoop.html">Fix dish scoop gaps</a> ·
+    <a href="/index.html">Main app</a>
+  </p>
+
+  <div class="card">
+    <div class="row">
+      <div class="field grow combo">
+        <label for="dishSearch">Dish (search code or name)</label>
+        <input type="text" id="dishSearch" placeholder="e.g. D013 or CHILLY PANEER…" autocomplete="off" />
+        <div class="combo-list" id="dishComboList" role="listbox"></div>
+      </div>
+      <div class="field">
+        <label for="destUnit">Destination unit</label>
+        <select id="destUnit">
+          <option value="gm">gm</option>
+          <option value="ml">ml</option>
+          <option value="piece">piece</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button type="button" class="plain" id="applyDestBtn">Apply dest</button>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <label><input type="checkbox" id="showInactive" /> Show inactive versions</label>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button type="button" class="plain" id="reloadBtn">Reload</button>
+      </div>
+    </div>
+    <p id="dishMeta" class="sub" style="margin:10px 0 0;"></p>
+  </div>
+
+  <div class="card">
+    <h2 id="formTitle">Add scoop</h2>
+    <div class="row">
+      <div class="field">
+        <label for="scoopName">Core scoop_name</label>
+        <input id="scoopName" placeholder="e.g. gm or 1_portion" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="factor">Factor</label>
+        <input id="factor" type="number" step="any" placeholder="250 gm = 1 portion (temp)" />
+      </div>
+      <div class="field">
+        <label for="qtyG">qty (gm)</label>
+        <input id="qtyG" type="number" step="any" />
+      </div>
+      <div class="field">
+        <label for="qtyMl">qty (ml)</label>
+        <input id="qtyMl" type="number" step="any" />
+      </div>
+      <div class="field">
+        <label for="qtyP">qty (piece)</label>
+        <input id="qtyP" type="number" step="any" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div class="field grow">
+        <label for="comments">Comments</label>
+        <textarea id="comments" placeholder="e.g. temp default: factor 250 gm = 1 portion"></textarea>
+      </div>
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <span class="field" style="font-size:12px;font-weight:600;color:#444;">Lookups</span>
+      <div class="row" id="lookupChecks" style="gap:16px;"></div>
+    </div>
+    <span id="wirePreview" class="wire" style="display:block;margin-top:10px;"></span>
+    <div style="margin-top:14px;">
+      <button type="button" class="primary" id="saveBtn">Save</button>
+      <button type="button" class="plain" id="cancelEditBtn" style="display:none;">Cancel edit</button>
+      <span id="msg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Scoops for dish</h2>
+    <table id="scoopTable">
+      <thead>
+        <tr>
+          <th>scoop_name</th>
+          <th class="num">version</th>
+          <th>status</th>
+          <th class="num">factor</th>
+          <th class="num">gm</th>
+          <th class="num">ml</th>
+          <th class="num">piece</th>
+          <th class="ctx"><code>dishes_out</code></th>
+          <th class="ctx"><code>dishes_reciepe</code></th>
+          <th class="ctx"><code>dishes_inventory</code></th>
+          <th>example wires</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="scoopBody">
+        <tr><td colspan="12">Select a dish.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="dishes_scoop.js"></script>
+</body>
+</html>

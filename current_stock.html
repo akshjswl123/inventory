@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Current stock</title>
+  <style>
+    :root { --primary: #0d6efd; --border: #dee2e6; --ok: #198754; --danger: #dc3545; --in: #0f5132; --out: #842029; --base: #084298; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f6f7f9;
+      color: #222;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 6px; color: #444; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 10px;
+    }
+    .field label { display: block; font-size: 12px; color: #555; margin-bottom: 4px; }
+    .field input[type="text"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; min-width: 120px; }
+    .checkline { font-size: 13px; display: flex; align-items: center; gap: 6px; margin: 0; padding-bottom: 6px; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.plain { background: #f8f9fa; }
+    button.mini { padding: 4px 10px; font-size: 12px; }
+    #statusMsg, #detailStatus { font-size: 12px; color: #666; }
+    #statusMsg.err, #detailStatus.err { color: var(--danger); }
+    #statusMsg.ok, #detailStatus.ok { color: var(--ok); }
+    .query-result-wrap {
+      width: 100%;
+      overflow: auto;
+      max-height: 55vh;
+      border: 1px solid #ddd;
+      margin-top: 8px;
+    }
+    table { border-collapse: collapse; width: 100%; margin: 0; font-size: 12px; min-width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 5px 6px; vertical-align: top; }
+    th { background: #f0f0f0; text-align: left; position: sticky; top: 0; z-index: 1; }
+    button.th-sort {
+      border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600;
+      cursor: pointer; color: inherit; text-align: left;
+    }
+    button.th-sort:hover { color: var(--primary); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    a.fix-link { font-weight: 600; white-space: nowrap; }
+    #resultTable tbody tr { cursor: pointer; }
+    #resultTable tbody tr:hover { background: #e7f1ff; }
+    #resultTable tbody tr.selected { background: #cfe2ff; }
+    tr.kind-in td.kind { color: var(--in); font-weight: 600; }
+    tr.kind-out td.kind { color: var(--out); font-weight: 600; }
+    tr.kind-baseline td.kind { color: var(--base); font-weight: 600; }
+    tr.excluded { opacity: 0.55; }
+    .is-err {
+      display: block;
+      background: #fff0f0;
+      border: 1px solid var(--danger);
+      color: #b02a37;
+      padding: 10px;
+      border-radius: 5px;
+      white-space: pre-wrap;
+      margin-top: 10px;
+    }
+    #exportCsvBtn:disabled, #exportLedgerCsvBtn:disabled, #exportKitchenCsvBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .legend { font-size: 12px; color: #555; margin: 8px 0 0; }
+    .muted { color: #888; font-size: 12px; }
+    .section-toggle {
+      width: 100%;
+      text-align: left;
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .section-toggle .chev { display: inline-block; width: 1.2em; }
+    #kitchenStatus { font-size: 12px; color: #666; }
+    #kitchenStatus.err { color: var(--danger); }
+    #kitchenStatus.ok { color: var(--ok); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Current stock</h1>
+  <p class="sub">
+    One row per pgNo from <code>current_stock_by_pgno_v2</code>. Click a row or <strong>Details</strong>
+    for date-wise baselines, additions (in), and subtractions (out).
+    Store qty from <code>current_stock_by_pgno_v2</code> (store baselines). Kitchen is a separate
+    count (<code>kitchen_stock_baselines</code>), collapsed below.
+    <a href="analysis.html">analysis</a> ·
+    <a href="stock_baselines.html">Stock baselines</a> ·
+    <a href="kitchen_stock_baselines.html">Kitchen baselines</a> ·
+    <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <div class="field">
+        <label for="filterPgno">pgNo (optional)</label>
+        <input type="text" id="filterPgno" placeholder="e.g. 1" autocomplete="off" />
+      </div>
+      <label class="checkline">
+        <input type="checkbox" id="filterNonzero" checked />
+        Non-zero qty only
+      </label>
+      <button type="button" class="primary" id="runBtn">Load stock</button>
+      <button type="button" class="plain" id="exportCsvBtn" disabled>Export CSV</button>
+    </div>
+    <p id="statusMsg"></p>
+    <div class="query-result-wrap"><table id="resultTable"></table></div>
+    <div id="resultError" style="display:none;"></div>
+  </div>
+
+  <div class="card" id="kitchenCard">
+    <button type="button" class="section-toggle" id="kitchenToggle" aria-expanded="false" aria-controls="kitchenBody">
+      <span class="chev" id="kitchenChev">▸</span> Kitchen stock
+    </button>
+    <p class="muted" style="margin:4px 0 0;">
+      Active <code>kitchen_stock_baselines</code> qty × same rates. Not store current stock.
+      Click the heading to show.
+    </p>
+    <div id="kitchenBody" hidden>
+      <div class="bar" style="margin-top:12px;">
+        <button type="button" class="plain" id="loadKitchenBtn">Load kitchen stock</button>
+        <button type="button" class="plain" id="exportKitchenCsvBtn" disabled>Export CSV</button>
+      </div>
+      <p id="kitchenStatus"></p>
+      <div class="query-result-wrap"><table id="kitchenTable"></table></div>
+      <div id="kitchenError" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="card" id="detailCard" style="display:none;">
+    <h2 id="detailTitle">Details</h2>
+    <p id="detailMeta" class="sub"></p>
+    <div class="bar">
+      <button type="button" class="plain" id="closeDetailBtn">Close details</button>
+      <button type="button" class="plain" id="exportLedgerCsvBtn" disabled>Export ledger CSV</button>
+    </div>
+    <p id="detailStatus"></p>
+    <div id="detailError" style="display:none;"></div>
+    <h3>By date</h3>
+    <p class="muted">Net of lines that count toward current stock (active baseline + in/out after that date).</p>
+    <div class="query-result-wrap" style="max-height:32vh;"><table id="dailyTable"></table></div>
+    <h3>Every line</h3>
+    <p class="legend">
+      Grey rows are before the active baseline (or unmatched scoop) and do not change live qty.
+      Baseline on that date <em>sets</em> stock; in adds; out subtracts.
+    </p>
+    <div class="query-result-wrap"><table id="ledgerTable"></table></div>
+  </div>
+</div>
+<script src="saved_sql_analyses_client.js"></script>
+<script src="stockQtyDisplay.js"></script>
+<script src="current_stock.js"></script>
+</body>
+</html>

@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.order_items (
     itemname text,
     pgno text,
     scoopin text,
+    scoop_id bigint,
     qty numeric,
     rate numeric(12,4),
     itemtotal numeric(12,4),
@@ -91,6 +92,7 @@ CREATE TABLE IF NOT EXISTS public.inventory_out_items (
     itemname text,
     pgno text,
     scoop_out text,
+    scoop_id bigint,
     qty numeric,
     comments text,
     created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -120,6 +122,7 @@ CREATE TABLE IF NOT EXISTS public.order_entries
     itemname text COLLATE pg_catalog."default",
     pgno text COLLATE pg_catalog."default",
     scoopin text COLLATE pg_catalog."default",
+    scoop_id bigint,
     qty numeric,
     rate numeric(12,4),
     itemtotal numeric(12,4),
@@ -148,6 +151,7 @@ CREATE TABLE IF NOT EXISTS public.order_out
     itemname text COLLATE pg_catalog."default",
     "pgNo" text COLLATE pg_catalog."default",
     scoop_out text COLLATE pg_catalog."default",
+    scoop_id bigint,
     qty numeric,
     comments text COLLATE pg_catalog."default",
     created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -173,6 +177,7 @@ CREATE TABLE IF NOT EXISTS public.recipe_entries
     reciepeitemname text COLLATE pg_catalog."default",
     "pgNo" text COLLATE pg_catalog."default",
     receipescoop text COLLATE pg_catalog."default",
+    scoop_id bigint,
     qty numeric,
     "inGm" numeric,
     "inML" numeric,
@@ -544,6 +549,136 @@ CREATE TRIGGER scoop_config_touch_last_updated_at
     BEFORE UPDATE ON public.scoop_config
     FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
 
+-- Redesigned scoop model (v2); see scripts/51_raw_materials_scoop.sql for incremental apply
+CREATE OR REPLACE FUNCTION public.scoop_wire_core_key(
+    p_item_name text,
+    p_wire_name text
+)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT NULLIF(
+        TRIM(
+            BOTH '_'
+            FROM regexp_replace(
+                regexp_replace(
+                    CASE
+                        WHEN TRIM(COALESCE(p_wire_name, '')) = '' THEN NULL
+                        WHEN TRIM(p_wire_name) ILIKE TRIM(COALESCE(p_item_name, '')) || '\_%' ESCAPE '\'
+                            THEN substring(TRIM(p_wire_name) FROM length(TRIM(p_item_name)) + 2)
+                        ELSE TRIM(p_wire_name)
+                    END,
+                    '_(reciepe|inventory)(_.*)?$',
+                    '',
+                    'i'
+                ),
+                '_(in|out)(_.*)?$',
+                '',
+                'i'
+            )
+        ),
+        ''
+    );
+$$;
+
+CREATE TABLE IF NOT EXISTS public.raw_materials_scoop
+(
+    scoop_id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    scoop_item_id text COLLATE pg_catalog."default" NOT NULL,
+    scoop_item_name text COLLATE pg_catalog."default" NOT NULL,
+    scoop_name text COLLATE pg_catalog."default",
+    factor numeric,
+    version integer NOT NULL DEFAULT 1,
+    status text COLLATE pg_catalog."default" NOT NULL DEFAULT 'active',
+    qty_in_grams numeric,
+    qty_in_ml numeric,
+    qty_in_piece numeric,
+    comments text COLLATE pg_catalog."default",
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT raw_materials_scoop_pkey PRIMARY KEY (scoop_id),
+    CONSTRAINT raw_materials_scoop_destination_unit_fkey
+        FOREIGN KEY (scoop_item_id) REFERENCES public.raw_materials_destination_unit (pg_no)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT raw_materials_scoop_pgno_name_version_key
+        UNIQUE (scoop_item_id, scoop_name, version)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_scoop OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_scoop TO poc;
+
+CREATE INDEX IF NOT EXISTS raw_materials_scoop_item_id_idx
+    ON public.raw_materials_scoop (TRIM(scoop_item_id));
+
+CREATE INDEX IF NOT EXISTS raw_materials_scoop_item_name_id_version_idx
+    ON public.raw_materials_scoop (
+        LOWER(TRIM(scoop_item_name)),
+        TRIM(scoop_item_id),
+        version
+    );
+
+CREATE INDEX IF NOT EXISTS raw_materials_scoop_scoop_name_idx
+    ON public.raw_materials_scoop (LOWER(TRIM(scoop_name)));
+
+DROP TRIGGER IF EXISTS raw_materials_scoop_touch_last_updated_at ON public.raw_materials_scoop;
+CREATE TRIGGER raw_materials_scoop_touch_last_updated_at
+    BEFORE UPDATE ON public.raw_materials_scoop
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.raw_materials_in
+(
+    pg_no text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT raw_materials_in_pkey PRIMARY KEY (pg_no, scoop_id),
+    CONSTRAINT raw_materials_in_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.raw_materials_scoop (scoop_id) ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_in OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_in TO poc;
+
+CREATE TABLE IF NOT EXISTS public.raw_materials_out
+(
+    pg_no text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT raw_materials_out_pkey PRIMARY KEY (pg_no, scoop_id),
+    CONSTRAINT raw_materials_out_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.raw_materials_scoop (scoop_id) ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_out OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_out TO poc;
+
+CREATE TABLE IF NOT EXISTS public.raw_materials_reciepe
+(
+    pg_no text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT raw_materials_reciepe_pkey PRIMARY KEY (pg_no, scoop_id),
+    CONSTRAINT raw_materials_reciepe_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.raw_materials_scoop (scoop_id) ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_reciepe OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_reciepe TO poc;
+
+CREATE TABLE IF NOT EXISTS public.raw_materials_inventory
+(
+    pg_no text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT raw_materials_inventory_pkey PRIMARY KEY (pg_no, scoop_id),
+    CONSTRAINT raw_materials_inventory_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.raw_materials_scoop (scoop_id) ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.raw_materials_inventory OWNER TO poc;
+GRANT ALL ON TABLE public.raw_materials_inventory TO poc;
+
 -- ==========================================
 -- 3. STATIC REFERENCE DATA (catalog / lookups)
 -- ==========================================
@@ -603,6 +738,205 @@ DROP TRIGGER IF EXISTS dishes_touch_last_updated_at ON public.dishes;
 CREATE TRIGGER dishes_touch_last_updated_at
     BEFORE UPDATE ON public.dishes
     FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+-- Dishes scoop v2 (see scripts/52_dishes_scoop.sql)
+CREATE TABLE IF NOT EXISTS public.dishes_default_scoop_destination_unit
+(
+    dish_code text COLLATE pg_catalog."default" NOT NULL,
+    destination_unit text COLLATE pg_catalog."default" NOT NULL DEFAULT 'gm',
+    selected_scoop_name text COLLATE pg_catalog."default" NOT NULL,
+    scoop_name text COLLATE pg_catalog."default" DEFAULT 'gm',
+    factor numeric DEFAULT 1,
+    source text COLLATE pg_catalog."default" DEFAULT 'dishes',
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT dishes_default_scoop_destination_unit_pkey PRIMARY KEY (dish_code),
+    CONSTRAINT dishes_default_scoop_destination_unit_dest_check
+        CHECK (LOWER(TRIM(destination_unit)) IN ('gm', 'ml', 'piece')),
+    CONSTRAINT dishes_default_scoop_destination_unit_dish_code_fkey
+        FOREIGN KEY (dish_code) REFERENCES public.dishes (dish_code)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dishes_default_scoop_destination_unit OWNER TO poc;
+GRANT ALL ON TABLE public.dishes_default_scoop_destination_unit TO poc;
+
+DROP TRIGGER IF EXISTS dishes_default_scoop_destination_unit_touch_last_updated_at
+    ON public.dishes_default_scoop_destination_unit;
+CREATE TRIGGER dishes_default_scoop_destination_unit_touch_last_updated_at
+    BEFORE UPDATE ON public.dishes_default_scoop_destination_unit
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.dishes_scoop
+(
+    scoop_id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    scoop_item_id text COLLATE pg_catalog."default" NOT NULL,
+    scoop_item_name text COLLATE pg_catalog."default" NOT NULL,
+    scoop_name text COLLATE pg_catalog."default",
+    factor numeric,
+    version integer NOT NULL DEFAULT 1,
+    status text COLLATE pg_catalog."default" NOT NULL DEFAULT 'active',
+    qty_in_grams numeric,
+    qty_in_ml numeric,
+    qty_in_piece numeric,
+    comments text COLLATE pg_catalog."default",
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT dishes_scoop_pkey PRIMARY KEY (scoop_id),
+    CONSTRAINT dishes_scoop_destination_unit_fkey
+        FOREIGN KEY (scoop_item_id) REFERENCES public.dishes_default_scoop_destination_unit (dish_code)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT dishes_scoop_dishcode_name_version_key
+        UNIQUE (scoop_item_id, scoop_name, version)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dishes_scoop OWNER TO poc;
+GRANT ALL ON TABLE public.dishes_scoop TO poc;
+
+CREATE INDEX IF NOT EXISTS dishes_scoop_item_id_idx
+    ON public.dishes_scoop (TRIM(scoop_item_id));
+
+CREATE INDEX IF NOT EXISTS dishes_scoop_scoop_name_idx
+    ON public.dishes_scoop (LOWER(TRIM(scoop_name)));
+
+DROP TRIGGER IF EXISTS dishes_scoop_touch_last_updated_at ON public.dishes_scoop;
+CREATE TRIGGER dishes_scoop_touch_last_updated_at
+    BEFORE UPDATE ON public.dishes_scoop
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+DROP TABLE IF EXISTS public.dishes_in CASCADE;
+
+CREATE TABLE IF NOT EXISTS public.dishes_out
+(
+    dish_code text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT dishes_out_pkey PRIMARY KEY (dish_code, scoop_id),
+    CONSTRAINT dishes_out_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.dishes_scoop (scoop_id) ON DELETE CASCADE,
+    CONSTRAINT dishes_out_dish_code_fkey
+        FOREIGN KEY (dish_code) REFERENCES public.dishes_default_scoop_destination_unit (dish_code)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dishes_out OWNER TO poc;
+GRANT ALL ON TABLE public.dishes_out TO poc;
+
+CREATE TABLE IF NOT EXISTS public.dishes_reciepe
+(
+    dish_code text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT dishes_reciepe_pkey PRIMARY KEY (dish_code, scoop_id),
+    CONSTRAINT dishes_reciepe_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.dishes_scoop (scoop_id) ON DELETE CASCADE,
+    CONSTRAINT dishes_reciepe_dish_code_fkey
+        FOREIGN KEY (dish_code) REFERENCES public.dishes_default_scoop_destination_unit (dish_code)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dishes_reciepe OWNER TO poc;
+GRANT ALL ON TABLE public.dishes_reciepe TO poc;
+
+CREATE TABLE IF NOT EXISTS public.dishes_inventory
+(
+    dish_code text COLLATE pg_catalog."default" NOT NULL,
+    scoop_id bigint NOT NULL,
+    suffix text COLLATE pg_catalog."default",
+    CONSTRAINT dishes_inventory_pkey PRIMARY KEY (dish_code, scoop_id),
+    CONSTRAINT dishes_inventory_scoop_id_fkey
+        FOREIGN KEY (scoop_id) REFERENCES public.dishes_scoop (scoop_id) ON DELETE CASCADE,
+    CONSTRAINT dishes_inventory_dish_code_fkey
+        FOREIGN KEY (dish_code) REFERENCES public.dishes_default_scoop_destination_unit (dish_code)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dishes_inventory OWNER TO poc;
+GRANT ALL ON TABLE public.dishes_inventory TO poc;
+
+CREATE OR REPLACE VIEW public.v_dishes_scoop_lookup_wires AS
+SELECT
+    ds.scoop_id,
+    TRIM(ds.scoop_item_id) AS dish_code,
+    lk.lookup_key,
+    lk.lookup_table,
+    lk.suffix,
+    CASE
+        WHEN NULLIF(TRIM(COALESCE(NULLIF(TRIM(ddu.selected_scoop_name), ''), ds.scoop_item_name)), '') IS NULL
+          OR NULLIF(TRIM(ds.scoop_name), '') IS NULL THEN NULL
+        ELSE LOWER(TRIM(COALESCE(NULLIF(TRIM(ddu.selected_scoop_name), ''), ds.scoop_item_name)))
+            || '_' || LOWER(TRIM(ds.scoop_name))
+            || COALESCE(NULLIF(LOWER(TRIM(lk.suffix)), ''), '')
+    END AS wire,
+    TRIM(ds.scoop_name) AS scoop_core,
+    LOWER(TRIM(COALESCE(NULLIF(TRIM(ddu.destination_unit), ''), 'gm'))) AS destination_unit,
+    CASE LOWER(TRIM(COALESCE(NULLIF(TRIM(ddu.destination_unit), ''), 'gm')))
+        WHEN 'gm' THEN COALESCE(ds.qty_in_grams, ds.factor, 1::numeric)
+        WHEN 'ml' THEN COALESCE(ds.qty_in_ml, ds.factor, 1::numeric)
+        WHEN 'piece' THEN COALESCE(ds.qty_in_piece, ds.factor, 1::numeric)
+        ELSE COALESCE(ds.factor, 1::numeric)
+    END AS scoop_factor,
+    ds.factor,
+    ds.qty_in_grams,
+    ds.qty_in_ml,
+    ds.qty_in_piece,
+    ds.version,
+    ds.status,
+    COALESCE(NULLIF(TRIM(ddu.selected_scoop_name), ''), ds.scoop_item_name) AS scoop_item_name,
+    'dishes_scoop'::text AS scoop_source
+FROM public.dishes_scoop ds
+LEFT JOIN public.dishes_default_scoop_destination_unit ddu
+    ON TRIM(ddu.dish_code) = TRIM(ds.scoop_item_id)
+INNER JOIN (
+    SELECT scoop_id, dish_code, suffix, 'out'::text AS lookup_key, 'dishes_out'::text AS lookup_table
+    FROM public.dishes_out
+    UNION ALL
+    SELECT scoop_id, dish_code, suffix, 'reciepe', 'dishes_reciepe'
+    FROM public.dishes_reciepe
+    UNION ALL
+    SELECT scoop_id, dish_code, suffix, 'inventory', 'dishes_inventory'
+    FROM public.dishes_inventory
+) lk ON lk.scoop_id = ds.scoop_id;
+
+ALTER VIEW public.v_dishes_scoop_lookup_wires OWNER TO poc;
+GRANT SELECT ON public.v_dishes_scoop_lookup_wires TO poc;
+
+CREATE OR REPLACE FUNCTION public.sync_dishes_default_scoop_from_dishes()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.dish_code IS NULL OR TRIM(NEW.dish_code) = '' THEN
+        RETURN NEW;
+    END IF;
+    INSERT INTO public.dishes_default_scoop_destination_unit (
+        dish_code, destination_unit, selected_scoop_name, scoop_name, factor, source
+    )
+    VALUES (
+        TRIM(NEW.dish_code), 'gm', TRIM(NEW.dish_name), 'gm', 1, 'dishes'
+    )
+    ON CONFLICT (dish_code) DO UPDATE
+        SET selected_scoop_name = EXCLUDED.selected_scoop_name;
+
+    UPDATE public.dishes_scoop ds
+    SET scoop_item_name = TRIM(NEW.dish_name)
+    WHERE TRIM(ds.scoop_item_id) = TRIM(NEW.dish_code)
+      AND ds.scoop_item_name IS DISTINCT FROM TRIM(NEW.dish_name);
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS dishes_sync_default_scoop ON public.dishes;
+CREATE TRIGGER dishes_sync_default_scoop
+    AFTER INSERT OR UPDATE OF dish_name, dish_code ON public.dishes
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_dishes_default_scoop_from_dishes();
 
 -- Menu grouping (many-to-many with dishes; not public.categories for inventory_out)
 CREATE TABLE IF NOT EXISTS public.menu_categories
@@ -833,6 +1167,60 @@ CREATE TABLE IF NOT EXISTS public.dish_cost_staging
 ALTER TABLE IF EXISTS public.dish_cost_staging OWNER TO poc;
 GRANT ALL ON TABLE public.dish_cost_staging TO poc;
 
+-- Line-level cost from dish_cost_cases.sql using raw_materials_scoop + dishes_scoop
+CREATE TABLE IF NOT EXISTS public.dish_cost_lines
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    row_kind text COLLATE pg_catalog."default",
+    dish_code text COLLATE pg_catalog."default",
+    dishname text COLLATE pg_catalog."default",
+    dish_case text COLLATE pg_catalog."default",
+    line_kind text COLLATE pg_catalog."default",
+    itemname text COLLATE pg_catalog."default",
+    "pgNo_or_dishCode" text COLLATE pg_catalog."default",
+    receipescoop text COLLATE pg_catalog."default",
+    qty text COLLATE pg_catalog."default",
+    destination_unit text COLLATE pg_catalog."default",
+    scoop_factor text COLLATE pg_catalog."default",
+    scoop_source text COLLATE pg_catalog."default",
+    scoop_id text COLLATE pg_catalog."default",
+    scoop_core text COLLATE pg_catalog."default",
+    rate text COLLATE pg_catalog."default",
+    line_cost text COLLATE pg_catalog."default",
+    is_usable_in_other_dish text COLLATE pg_catalog."default",
+    out_scoop text COLLATE pg_catalog."default",
+    qty_of_scoops text COLLATE pg_catalog."default",
+    out_unit text COLLATE pg_catalog."default",
+    out_factor text COLLATE pg_catalog."default",
+    dish_cost text COLLATE pg_catalog."default",
+    cost_of_one_scoop text COLLATE pg_catalog."default",
+    rate_per_destination_unit text COLLATE pg_catalog."default",
+    incomplete text COLLATE pg_catalog."default",
+    cost_calculation text COLLATE pg_catalog."default",
+    billno text COLLATE pg_catalog."default",
+    bill_dt text COLLATE pg_catalog."default",
+    dish_cost_version text COLLATE pg_catalog."default" DEFAULT '1',
+    recipe_version text COLLATE pg_catalog."default",
+    cost_version text COLLATE pg_catalog."default",
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT dish_cost_lines_pkey PRIMARY KEY (id)
+) TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.dish_cost_lines OWNER TO poc;
+GRANT ALL ON TABLE public.dish_cost_lines TO poc;
+
+CREATE INDEX IF NOT EXISTS dish_cost_lines_dish_code_version_idx
+    ON public.dish_cost_lines (
+        (UPPER(TRIM(dish_code))),
+        ((NULLIF(TRIM(dish_cost_version), ''))::integer) DESC
+    );
+
+DROP TRIGGER IF EXISTS dish_cost_lines_touch_last_updated_at ON public.dish_cost_lines;
+CREATE TRIGGER dish_cost_lines_touch_last_updated_at
+    BEFORE UPDATE ON public.dish_cost_lines
+    FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
 -- Loaded dish totals (one row per dish_code; populated from dish_cost_staging)
 CREATE TABLE IF NOT EXISTS public.dish_cost
 (
@@ -1032,7 +1420,8 @@ ORDER BY dc.dish_code;
 ALTER VIEW public.v_dish_recipe_and_cost_versions OWNER TO poc;
 GRANT SELECT ON public.v_dish_recipe_and_cost_versions TO poc;
 
--- Current stock: baseline + movements after baseline_date (scripts/32_current_stock_by_pgno.sql)
+-- Current stock (LEGACY scoop_config): scripts/32_current_stock_by_pgno.sql — sunset later.
+-- Live path: public.current_stock_by_pgno_v2 (scripts/56_current_stock_by_pgno_v2.sql).
 DROP VIEW IF EXISTS public.current_stock_by_pgno;
 
 CREATE VIEW public.current_stock_by_pgno AS
@@ -1214,4 +1603,8 @@ LEFT JOIN movement_names mn ON mn.pgno = a.pgno;
 
 ALTER VIEW public.current_stock_by_pgno OWNER TO poc;
 GRANT SELECT ON public.current_stock_by_pgno TO poc;
+
+-- Live stock view (v2 scoops). Apply after 51/52 lookups:
+--   \i scripts/56_current_stock_by_pgno_v2.sql
+-- SUNSET: current_stock_by_pgno above stays until v2 is trusted.
 

@@ -135,7 +135,9 @@
     #inDbListTable tbody tr.in-db-row-selected td { background: #cfe2ff; font-weight: 600; }
     #outDbEditHint { margin: 8px 0 0 0; color: #0d6efd; font-size: 12px; }
     #inDbEditHint { margin: 8px 0 0 0; color: #0d6efd; font-size: 12px; }
-    tr.in-row-fix-highlight td { background: #fff3cd !important; outline: 2px solid #ffc107; outline-offset: -2px; }
+    tr.in-row-fix-highlight td,
+    tr.out-row-fix-highlight td,
+    tr.recipe-row-fix-highlight td { background: #fff3cd !important; outline: 2px solid #ffc107; outline-offset: -2px; }
     #dishesMsg { font-size: 12px; color: #666; }
     #dishesMsg.ok { color: #198754; }
     #dishesMsg.err { color: #dc3545; }
@@ -180,6 +182,7 @@
     #recipeCostWarn.is-warn ul { margin:6px 0 0 1.2em; padding:0; }
     #recipeCostResult { margin-top:8px; min-width:100%; font-size:12px; }
     #recipeCostResult th { position:sticky; top:0; background:#fff; }
+    #recipeCostResult a.fix-link { font-weight:600; white-space:nowrap; }
     .query-result-toolbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:15px; }
     #queryResult tr.query-dish-cost-sep td { background:#f0f0f4; height:10px; padding:4px; border-left:0; border-right:0; }
     #queryExportCsvBtn:disabled { opacity:0.45; cursor:not-allowed; }
@@ -212,7 +215,7 @@
     <button class="tab-btn active" onclick="switchTab(event, 'inTab')">Inventory In (Bills)</button>
     <button class="tab-btn" onclick="switchTab(event, 'outTab')">Inventory Out</button>
     <button class="tab-btn" onclick="switchTab(event, 'recipeTab')">Recipe Maker</button>
-    <button class="tab-btn" onclick="switchTab(event, 'itemDetailsTab')">Scoop</button>
+    <button class="tab-btn" onclick="switchTab(event, 'itemDetailsTab')" hidden>Scoop</button>
     <button class="tab-btn" onclick="switchTab(event, 'rawMaterialsTab')">Raw Materials</button>
     <button class="tab-btn" onclick="switchTab(event, 'itemReportTab')">Item Report</button>
     <button class="tab-btn" onclick="switchTab(event, 'rawMaterialEstimatorTab')">Raw Material Estimator</button>
@@ -222,7 +225,7 @@
   </div>
 
   <div class="static-data-bar">
-    <button type="button" class="plain" id="staticDataRefreshBtn" title="Reload shared static data: vendors, items, scoop_config, and derived scoop pickers">Refresh catalog data</button>
+    <button type="button" class="plain" id="staticDataRefreshBtn" title="Reload shared static data: vendors, items, raw_materials_scoop, dishes_scoop, and derived scoop pickers">Refresh catalog data</button>
     <span class="hint" id="staticDataRefreshHint">Loading…</span>
   </div>
 
@@ -497,7 +500,7 @@
         <div>
           <label for="dishOutUsableProcessedScoop">Processed scoop *</label>
           <select id="dishOutUsableProcessedScoop"><option value="">— select scoop —</option></select>
-          <div class="hint" id="dishOutUsableScoopHint">Scoops from scoop_config for this dish</div>
+          <div class="hint" id="dishOutUsableScoopHint">Scoops from dishes_scoop lookups for this dish</div>
         </div>
         <div>
           <label for="dishOutQtyOfScoops">Qty of scoops *</label>
@@ -541,8 +544,10 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
 
     <h3 style="margin-top:25px; font-size:16px;">Recipe cost calculation</h3>
     <p class="hint" id="recipeCostHint">
-      Checks the saved recipe one record at a time, then runs <code>dish_cost_cases.sql</code> for the result grid.
-      Save the recipe first if you changed ingredients. A failed check lists the calculation completed before the error.
+      Latest <code>dish_cost_lines</code> for this dish. <strong>Fix bill</strong> opens Inventory In
+      for the rate bill (<code>index.html?tab=in&amp;billNo=&amp;dt=&amp;pgNo=</code>).
+      Calculate cost rewrites the table. Save the recipe first if you changed ingredients.
+      <a href="dish_cost_lines_review.html" target="_blank" rel="noopener noreferrer">All dishes</a>
     </p>
     <div class="actions" style="margin-top:8px;">
       <button type="button" class="primary" id="recipeCostRunBtn" onclick="RecipeCost.calculate()">Calculate cost</button>
@@ -572,7 +577,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   </div>
 
   <!-- TAB 4: ITEM DETAILS -->
-  <div id="itemDetailsTab" class="tab-pane">
+  <div id="itemDetailsTab" class="tab-pane" hidden>
     <h2>Item Unit Config</h2>
 
     <div class="head-row">
@@ -697,6 +702,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     <h2>Raw Materials</h2>
     <p class="hint">Columns: pgNo, itemname, comments — type itemname manually in each row.
       <a href="/rawMaterialScoopNames.html" target="_blank" rel="noopener">Scoop name aliases (pgNo chiplets) →</a>
+      · <a href="/raw_materials_scoop.html" target="_blank" rel="noopener">Scoop v2 (factors &amp; lookups) →</a>
     </p>
 
     <table>
@@ -722,7 +728,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       <button type="button" class="plain" id="rawMaterialsResetBtn">Reset</button>
       <span id="rawMaterialsMsg"></span>
     </div>
-    <div class="hint" id="rawMaterialsDbHint">Import/Export CSV uses pgNo, itemname, comments. Save to DB also creates scoop_config rows from SCOOP_UNIT_DEFAULTS_CSV ({item}_gm_in/out/reciepe, etc.).</div>
+    <div class="hint" id="rawMaterialsDbHint">Import/Export CSV uses pgNo, itemname, comments. Scoop cores and lookups are edited on <a href="/raw_materials_scoop.html" target="_blank" rel="noopener">raw materials scoop</a>, not scoop_config.</div>
 
     <h3 style="margin-top:18px;">CSV Preview</h3>
     <pre id="rawMaterialsPreview">-- add rows to see preview --</pre>
@@ -754,7 +760,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       <button type="button" class="plain" id="dishesResetBtn">Reset</button>
       <span id="dishesMsg"></span>
     </div>
-    <div class="hint" id="dishesDbHint">Import/Export CSV uses dishcode, dishname. Save to DB creates {dish}_gm_in/out/reciepe and {dish}_1_portion (processed convention).</div>
+    <div class="hint" id="dishesDbHint">Import/Export CSV uses dishcode, dishname. Scoop cores and lookups are edited on <a href="/dishes_scoop.html" target="_blank" rel="noopener">dishes scoop</a>, not scoop_config.</div>
 
     <h3 style="margin-top:18px;">CSV Preview</h3>
     <pre id="dishesPreview">-- add rows to see preview --</pre>
@@ -964,6 +970,14 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         <span class="hint">Map raw materials to scoop display names.</span>
       </li>
       <li>
+        <a href="raw_materials_scoop.html" target="_blank" rel="noopener noreferrer">Raw materials scoop (v2)</a>
+        <span class="hint">Core scoop keys, factors, in/out/recipe/inventory lookups, versioning.</span>
+      </li>
+      <li>
+        <a href="dishes_scoop.html" target="_blank" rel="noopener noreferrer">Dishes scoop (v2)</a>
+        <span class="hint">Dish cores, 1_portion size (temp 250 gm), in/out/recipe lookups, versioning.</span>
+      </li>
+      <li>
         <a href="query_generator.html" target="_blank" rel="noopener noreferrer">Raw materials scoop SQL — query generator</a>
         <span class="hint">Build scoop-related SQL from selections.</span>
       </li>
@@ -992,8 +1006,32 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         <span class="hint">Run saved analyses and view results in a table.</span>
       </li>
       <li>
+        <a href="current_stock.html" target="_blank" rel="noopener noreferrer">Current stock</a>
+        <span class="hint">One row per pgNo; click Details for date-wise baseline / in / out. Fix bill opens Inventory In.</span>
+      </li>
+      <li>
         <a href="rmc_bill_review.html" target="_blank" rel="noopener noreferrer">Fix raw material cost by bill</a>
         <span class="hint">Purchase line detail with links to open bills on Inventory In (fix scoop/qty, Save to DB).</span>
+      </li>
+      <li>
+        <a href="dish_cost_lines_review.html" target="_blank" rel="noopener noreferrer">Fix dish cost lines</a>
+        <span class="hint"><code>dish_cost_lines</code> with Fix bill links to Inventory In (same as Recipe Maker).</span>
+      </li>
+      <li>
+        <a href="raw_material_scoop_fix_bill_scoop.html" target="_blank" rel="noopener noreferrer">Fix bill scoop (v2 gaps)</a>
+        <span class="hint">Bills whose <code>_in</code> scoopin lacks v2 core key + raw_materials_in.</span>
+      </li>
+      <li>
+        <a href="raw_material_scoop_fix_out_scoop.html" target="_blank" rel="noopener noreferrer">Fix out scoop (v2 gaps)</a>
+        <span class="hint">Inventory out lines whose <code>_out</code> scoop lacks v2 core key + raw_materials_out.</span>
+      </li>
+      <li>
+        <a href="raw_material_scoop_fix_recipe_scoop.html" target="_blank" rel="noopener noreferrer">Fix recipe scoop (v2 gaps)</a>
+        <span class="hint">Recipe raw-ingredient lines whose <code>_reciepe</code> scoop lacks v2 core + raw_materials_reciepe.</span>
+      </li>
+      <li>
+        <a href="dish_scoop_fix_recipe_scoop.html" target="_blank" rel="noopener noreferrer">Fix dish scoop (v2 gaps)</a>
+        <span class="hint">Recipe processed/dish lines whose scoop lacks <code>dishes_scoop</code> core + dishes_reciepe/out.</span>
       </li>
     </ul>
   </div>
@@ -1027,7 +1065,8 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       </label>
       <p class="hint" style="margin:8px 0 0 0; max-width:820px;">
         <strong>Calculate cost (all)</strong> runs <code>dish_cost_cases.sql</code> with the latest recipe,
-        raw-material, and scoop version per item, appends every dish to <code>dish_cost_staging</code>
+        raw-material rates, and v2 scoops (<code>raw_materials_scoop</code> + <code>dishes_scoop</code>),
+        appends every dish to <code>dish_cost_staging</code> and each line to <code>dish_cost_lines</code>
         (shared <code>dish_cost_version</code> run #), and bumps <code>item_versions</code>
         <code>item_type = dish_cost_staging</code> per dish.
         <strong>Re-calculate cost</strong> does the same calc but only inserts dishes whose
@@ -1151,12 +1190,11 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     }
     const s = String(scoopName || "").toLowerCase();
     if (!s) return false;
-    if (s.endsWith("_in") || s.endsWith("_inventory")) return false;
-    if (s.endsWith("_out") && !s.endsWith("_1_portion")) return false;
+    if (s.endsWith("_in") || s.endsWith("_inventory") || s.endsWith("_reciepe")) return false;
     return true;
   }
 
-  /** Active scoops only (+ legacy: custom scoops marked unused in Item Details). */
+  /** Active dishes_reciepe wires for processed ingredients (same idea as RM reciepe). */
   function recipeScoopPickerRows(dishName) {
     const name = (dishName || "").trim();
     const isActive =
@@ -1164,16 +1202,18 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         ? (row) => ScoopStaticBuilders.isActiveScoopRow(row)
         : (row) => !row.unused;
     return uniqueScoopPickerRows(scoopsForDishName(name)).filter(row => {
-      if (isActive(row)) return true;
       const scoop = row.scoop_name || "";
+      if (isActive(row)) return true;
       return !isDefaultAutoScoopForDish(name, scoop);
     });
   }
 
   function processedUsableScoopRows(dishName) {
-    return recipeScoopPickerRows(dishName).filter(row => {
-      const scoop = String(row.scoop_name || "").toLowerCase();
-      if (scoop.endsWith("_in") || scoop.endsWith("_inventory")) return false;
+    const name = (dishName || "").trim();
+    return allowedDishOutScoops(name).map(s => ({
+      scoop_name: s.dish_out_scoop,
+      destination_unit: s.destination_unit
+    })).filter(row => {
       if (typeof Csv !== "undefined" && Csv.isAllowedUsableProcessedDestUnit) {
         return Csv.isAllowedUsableProcessedDestUnit(row.destination_unit);
       }
@@ -1219,11 +1259,25 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     }
   }
 
+  function scoopInRowsForCatalogIndex(ci) {
+    if (typeof ScoopStaticBuilders !== "undefined" && ScoopStaticBuilders.scoopInCatalogForMaterial) {
+      return ScoopStaticBuilders.scoopInCatalogForMaterial(CATALOG, ci, SCOOP_IN_CATALOG);
+    }
+    if (ci === "" || ci == null || CATALOG[+ci] === undefined) return [];
+    const pgNo = String(CATALOG[+ci].pgNo || "").trim();
+    const itemname = CATALOG[+ci].itemname;
+    return SCOOP_IN_CATALOG.filter(s => {
+      const sPg = s.pgNo != null ? String(s.pgNo).trim() : "";
+      if (sPg && pgNo) return sPg === pgNo;
+      return s.itemname === itemname;
+    });
+  }
+
   function syncInRowScoopsFromCatalog(tr) {
     const ci = tr.dataset.cat;
     if (ci === "" || ci == null || CATALOG[+ci] === undefined) return;
     const scoopIn = tr.querySelector(".i-scoop");
-    const scoops = SCOOP_IN_CATALOG.filter(s => s.itemname === CATALOG[+ci].itemname);
+    const scoops = scoopInRowsForCatalogIndex(ci);
     scoopIn.disabled = scoops.length === 0;
     const cur = tr.dataset.scoop || scoopIn.value.trim();
     const entry = scoops.find(s => s.scoop_in === cur);
@@ -1235,12 +1289,26 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     }
   }
 
+  function scoopOutRowsForCatalogIndex(ci) {
+    if (typeof ScoopStaticBuilders !== "undefined" && ScoopStaticBuilders.scoopOutCatalogForMaterial) {
+      return ScoopStaticBuilders.scoopOutCatalogForMaterial(CATALOG, ci, SCOOP_OUT_CATALOG);
+    }
+    if (ci === "" || ci == null || CATALOG[+ci] === undefined) return [];
+    const pgNo = String(CATALOG[+ci].pgNo || "").trim();
+    const itemname = CATALOG[+ci].itemname;
+    return SCOOP_OUT_CATALOG.filter(s => {
+      const sPg = s.pgNo != null ? String(s.pgNo).trim() : "";
+      if (sPg && pgNo) return sPg === pgNo;
+      return s.itemname === itemname;
+    });
+  }
+
   function syncOutRowScoopsFromCatalog(tr) {
     const ci = tr.dataset.cat;
     if (ci === "" || ci == null || CATALOG[+ci] === undefined) return;
     const scoopIn = tr.querySelector(".i-scoop");
     const qtyIn = tr.querySelector(".i-qty");
-    const scoops = SCOOP_OUT_CATALOG.filter(s => s.itemname === CATALOG[+ci].itemname);
+    const scoops = scoopOutRowsForCatalogIndex(ci);
     scoopIn.disabled = scoops.length === 0;
     const cur = tr.dataset.scoop || scoopIn.value.trim();
     const entry = scoops.find(s => s.scoop_out === cur);
@@ -1253,12 +1321,25 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     }
   }
 
+  function scoopRecipeRowsForCatalogIndex(ci) {
+    if (typeof ScoopStaticBuilders !== "undefined" && ScoopStaticBuilders.scoopRecipeCatalogForMaterial) {
+      return ScoopStaticBuilders.scoopRecipeCatalogForMaterial(RECIPE_CATALOG, ci, RECIPE_SCOOP_CATALOG);
+    }
+    if (ci === "" || ci == null || RECIPE_CATALOG[+ci] === undefined) return [];
+    const pgNo = String(RECIPE_CATALOG[+ci].pgNo || "").trim();
+    const itemname = RECIPE_CATALOG[+ci].recipeItemName;
+    return RECIPE_SCOOP_CATALOG.filter(s => {
+      const sPg = s.pgNo != null ? String(s.pgNo).trim() : "";
+      if (sPg && pgNo) return sPg === pgNo;
+      return (s.recipeItemName || "") === itemname;
+    });
+  }
+
   function syncRecipeRowScoopsFromCatalog(tr) {
     const ci = tr.dataset.cat;
     if (ci === "" || ci == null || RECIPE_CATALOG[+ci] === undefined) return;
     const scoopIn = tr.querySelector(".i-scoop");
-    const name = RECIPE_CATALOG[+ci].recipeItemName;
-    const scoops = RECIPE_SCOOP_CATALOG.filter(s => s.recipeItemName === name);
+    const scoops = scoopRecipeRowsForCatalogIndex(ci);
     scoopIn.disabled = scoops.length === 0;
     const cur = tr.dataset.scoop || scoopIn.value.trim();
     if (!cur && scoops.length === 1) {
@@ -1476,6 +1557,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   window.refreshStaticData = refreshStaticData;
 
   function activateTabPane(tabId) {
+    if (tabId === 'itemDetailsTab') tabId = 'rawMaterialsTab';
     document.querySelectorAll('.tab-btn').forEach(btn => {
       const on = (btn.getAttribute('onclick') || '').includes("'" + tabId + "'");
       btn.classList.toggle('active', on);
@@ -1489,6 +1571,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   }
 
   function switchTab(evt, tabId) {
+    if (tabId === 'itemDetailsTab') tabId = 'rawMaterialsTab';
     activateTabPane(tabId);
     if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
   }
@@ -1535,6 +1618,80 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     document.getElementById("inBillNo").value = billNo;
     await loadInBillByBillNoFromDB(billNo, dt, { silent: true });
     if (pgNo) highlightInRowByPgNo(pgNo);
+  }
+
+  function highlightOutRowByPgNo(pgNo) {
+    const want = String(pgNo || "").trim();
+    if (!want) return;
+    document.querySelectorAll("#outBody tr").forEach(tr => {
+      const pg = (tr.querySelector(".i-pg") && tr.querySelector(".i-pg").value.trim()) || "";
+      const on = pg === want;
+      tr.classList.toggle("out-row-fix-highlight", on);
+      if (on) tr.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+
+  async function applyInventoryOutDeepLink() {
+    const params = new URLSearchParams(location.search);
+    const tab = String(params.get("tab") || "").trim().toLowerCase();
+    if (tab !== "out" && tab !== "outtab") return;
+    const outId = String(
+      params.get("outId") || params.get("outid") || params.get("inventoryOutId") || ""
+    ).trim();
+    const dt = toBillDateOnly(params.get("dt"));
+    const category = String(params.get("category") || "").trim();
+    const pgNo = String(params.get("pgNo") || params.get("pgno") || "").trim();
+    activateTabPane("outTab");
+    if (!outId) return;
+    if (!isServerMode()) {
+      alert("Load issuance from link requires the app server (e.g. http://localhost:3050).");
+      return;
+    }
+    if (dt) document.getElementById("outDt").value = dt;
+    if (category) document.getElementById("outCategory").value = category;
+    await loadOutByIdFromDB(outId, { silent: true });
+    if (pgNo) highlightOutRowByPgNo(pgNo);
+  }
+
+  function highlightRecipeRowByPgNo(pgNo) {
+    const want = String(pgNo || "").trim().toLowerCase();
+    if (!want) return;
+    const mark = (tr, val) => {
+      const on = String(val || "").trim().toLowerCase() === want;
+      tr.classList.toggle("recipe-row-fix-highlight", on);
+      if (on) tr.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    document.querySelectorAll("#recipeBody tr").forEach(tr => {
+      const pg = (tr.querySelector(".i-pg") && tr.querySelector(".i-pg").value) || "";
+      mark(tr, pg);
+    });
+    document.querySelectorAll("#processedBody tr").forEach(tr => {
+      const code = (tr.querySelector(".i-code") && tr.querySelector(".i-code").value) || "";
+      mark(tr, code);
+    });
+  }
+
+  async function applyRecipeDeepLink() {
+    const params = new URLSearchParams(location.search);
+    const tab = String(params.get("tab") || "").trim().toLowerCase();
+    if (tab !== "recipe" && tab !== "recipetab") return;
+    const dishName = String(params.get("dishName") || params.get("dishname") || "").trim();
+    const dishCode = String(params.get("dishCode") || params.get("dishcode") || "").trim();
+    const pgNo = String(params.get("pgNo") || params.get("pgno") || "").trim();
+    activateTabPane("recipeTab");
+    if (!dishName && !dishCode) return;
+    if (!isServerMode()) {
+      alert("Load recipe from link requires the app server (e.g. http://localhost:3050).");
+      return;
+    }
+    if (dishName) document.getElementById("recipeDishName").value = dishName;
+    if (dishCode) document.getElementById("recipeDishCode").value = dishCode;
+    onRecipeDishChange();
+    if (typeof Csv.loadRecipeFromDbForCurrentDish === "function") {
+      const result = await Csv.loadRecipeFromDbForCurrentDish({ silent: true });
+      if (!result.ok) console.error("Recipe deep link load:", result.error);
+    }
+    if (pgNo) highlightRecipeRowByPgNo(pgNo);
   }
 
   /* Searchable Combobox Component */
@@ -1678,7 +1835,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         tr.dataset.cat = ""; nameIn.value = ""; pgIn.value = ""; scoopIn.disabled = true;
       } else {
         tr.dataset.cat = String(ci); nameIn.value = CATALOG[ci].itemname; pgIn.value = CATALOG[ci].pgNo;
-        const scoops = SCOOP_IN_CATALOG.filter(s => s.itemname === CATALOG[ci].itemname);
+        const scoops = scoopInRowsForCatalogIndex(ci);
         scoopIn.disabled = scoops.length === 0;
         if (scoops.length === 1) {
           tr.dataset.scoop = scoops[0].scoop_in; scoopIn.value = scoops[0].scoop_in;
@@ -1692,11 +1849,13 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     attachCombo(pgIn, term => filterInCatalog(term).map(i => ({ key: i, label: CATALOG[i].pgNo, sec: CATALOG[i].itemname })), resolve);
     attachCombo(scoopIn, term => {
       const ci = tr.dataset.cat; if (!ci) return [];
-      return SCOOP_IN_CATALOG.filter(s => s.itemname === CATALOG[+ci].itemname && s.scoop_in.toLowerCase().includes((term||'').toLowerCase()))
+      const q = (term || "").toLowerCase();
+      return scoopInRowsForCatalogIndex(ci)
+              .filter(s => s.scoop_in.toLowerCase().includes(q))
               .map(s => ({ key: s.scoop_in, label: s.scoop_in, sec: s.factor != null ? "factor: " + s.factor : "" }));
     }, key => {
       const ci = tr.dataset.cat;
-      const entry = SCOOP_IN_CATALOG.find(s => s.itemname === CATALOG[+ci].itemname && s.scoop_in === key);
+      const entry = scoopInRowsForCatalogIndex(ci).find(s => s.scoop_in === key);
       if (entry) { tr.dataset.scoop = key; scoopIn.value = key; }
       refreshIn();
     });
@@ -1866,7 +2025,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         tr.dataset.cat = ""; nameIn.value = ""; pgIn.value = ""; scoopIn.disabled = true;
       } else {
         tr.dataset.cat = String(ci); nameIn.value = CATALOG[ci].itemname; pgIn.value = CATALOG[ci].pgNo;
-        const scoops = SCOOP_OUT_CATALOG.filter(s => s.itemname === CATALOG[ci].itemname);
+        const scoops = scoopOutRowsForCatalogIndex(ci);
         scoopIn.disabled = scoops.length === 0;
         if (scoops.length === 1) {
           tr.dataset.scoop = scoops[0].scoop_out; scoopIn.value = scoops[0].scoop_out;
@@ -1881,11 +2040,13 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     attachCombo(pgIn, term => filterOutCatalog(term).map(i => ({ key: i, label: CATALOG[i].pgNo, sec: CATALOG[i].itemname })), resolve);
     attachCombo(scoopIn, term => {
       const ci = tr.dataset.cat; if (!ci) return [];
-      return SCOOP_OUT_CATALOG.filter(s => s.itemname === CATALOG[+ci].itemname && s.scoop_out.toLowerCase().includes((term||'').toLowerCase()))
+      const q = (term || "").toLowerCase();
+      return scoopOutRowsForCatalogIndex(ci)
+              .filter(s => s.scoop_out.toLowerCase().includes(q))
               .map(s => ({ key: s.scoop_out, label: s.scoop_out }));
     }, key => {
       const ci = tr.dataset.cat;
-      const entry = SCOOP_OUT_CATALOG.find(s => s.itemname === CATALOG[+ci].itemname && s.scoop_out === key);
+      const entry = scoopOutRowsForCatalogIndex(ci).find(s => s.scoop_out === key);
       if (entry) { tr.dataset.scoop = key; scoopIn.value = key; if (qtyIn.value === "") qtyIn.value = entry.defaultQty ?? 1; }
       refreshOut();
     });
@@ -2081,7 +2242,8 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     }
   }
 
-  async function loadOutByIdFromDB(id) {
+  async function loadOutByIdFromDB(id, opts) {
+    const silent = opts && opts.silent;
     if (!isServerMode()) return;
     try {
       const res = await fetch("/api/inventory-out/" + encodeURIComponent(id));
@@ -2092,10 +2254,19 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       updateOutDbEditHint();
       let alertMsg = "Loaded issuance #" + data.id + " (" + (data.items?.length || 0) + " line(s)).";
       if (applied.skipped) alertMsg += " " + applied.skipped + " line(s) skipped (not in catalog).";
-      alert(alertMsg);
+      if (silent) {
+        const hint = document.getElementById("outDbEditHint");
+        if (hint) {
+          hint.hidden = false;
+          hint.textContent = alertMsg + " Edit scoop/qty, then Save to DB.";
+        }
+      } else {
+        alert(alertMsg);
+      }
       await loadStockMap();
     } catch (e) {
-      alert("Load failed: " + e.message);
+      if (silent) console.error("Load failed:", e);
+      else alert("Load failed: " + e.message);
     }
   }
 
@@ -2149,11 +2320,11 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   }
 
   function allowedDishOutScoops(dishName) {
-    const merged = mergeDishOutScoopEntries(dishName, recipeScoopPickerRows(dishName));
-    if (merged.length) return merged;
     if (!dishName) return [];
-    const matches = DISH_OUT_SCOOP_CATALOG.filter(s => s.dishname.toLowerCase() === dishName.toLowerCase());
-    return matches.length ? matches : DISH_OUT_SCOOP_CATALOG;
+    const key = dishName.toLowerCase();
+    const fromCatalog = DISH_OUT_SCOOP_CATALOG.filter(s => s.dishname.toLowerCase() === key);
+    if (fromCatalog.length) return fromCatalog;
+    return mergeDishOutScoopEntries(dishName, []).filter(s => s.dishname.toLowerCase() === key);
   }
 
   async function ensureDishScoopsLoaded(dishName, forceRefresh) {
@@ -2192,12 +2363,21 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       return '<option value="' + scoop.replace(/"/g, "&quot;") + '">' + label.replace(/</g, "&lt;") + "</option>";
     }).join("");
     sel.innerHTML = '<option value="">— select scoop —</option>' + opts;
-    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    const optsList = [...sel.options];
+    if (prev && optsList.some(o => o.value === prev)) {
+      sel.value = prev;
+    } else if (prev) {
+      const prevCore = String(prev).trim().toLowerCase().replace(/_(reciepe|out)$/i, "");
+      const mapped = optsList.find(o =>
+        String(o.value || "").trim().toLowerCase().replace(/_(reciepe|out)$/i, "") === prevCore
+      );
+      if (mapped) sel.value = mapped.value;
+    }
     const hint = document.getElementById("dishOutUsableScoopHint");
     if (hint) {
       hint.textContent = !dishName
         ? "Select dish name first"
-        : (rows.length ? "Pick scoop for usable processed output" : "No scoops in scoop_config for this dish");
+        : (rows.length ? "Pick scoop for usable processed output" : "No scoops in dishes_scoop lookups for this dish");
     }
     if (typeof Csv !== "undefined" && Csv.updateUsableDishOutResultDisplay) Csv.updateUsableDishOutResultDisplay();
   }
@@ -2253,7 +2433,7 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         tr.dataset.cat = ""; nameIn.value = ""; pgIn.value = ""; scoopIn.disabled = true;
       } else {
         tr.dataset.cat = String(ci); nameIn.value = RECIPE_CATALOG[ci].recipeItemName; pgIn.value = RECIPE_CATALOG[ci].pgNo;
-        const scoops = RECIPE_SCOOP_CATALOG.filter(s => s.recipeItemName === RECIPE_CATALOG[ci].recipeItemName);
+        const scoops = scoopRecipeRowsForCatalogIndex(ci);
         scoopIn.disabled = scoops.length === 0;
         if (scoops.length === 1) {
           tr.dataset.scoop = scoops[0].recipeScoop; scoopIn.value = scoops[0].recipeScoop;
@@ -2266,11 +2446,13 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     attachCombo(pgIn, term => filterRecipeCatalog(term).map(i => ({ key: i, label: RECIPE_CATALOG[i].pgNo, sec: RECIPE_CATALOG[i].recipeItemName })), resolve);
     attachCombo(scoopIn, term => {
       const ci = tr.dataset.cat; if (!ci) return [];
-      return RECIPE_SCOOP_CATALOG.filter(s => s.recipeItemName === RECIPE_CATALOG[+ci].recipeItemName && s.recipeScoop.toLowerCase().includes((term||'').toLowerCase()))
+      const q = (term || '').toLowerCase();
+      return scoopRecipeRowsForCatalogIndex(ci)
+              .filter(s => s.recipeScoop.toLowerCase().includes(q))
               .map(s => ({ key: s.recipeScoop, label: s.recipeScoop }));
     }, key => {
       const ci = tr.dataset.cat;
-      const entry = RECIPE_SCOOP_CATALOG.find(s => s.recipeItemName === RECIPE_CATALOG[+ci].recipeItemName && s.recipeScoop === key);
+      const entry = scoopRecipeRowsForCatalogIndex(ci).find(s => s.recipeScoop === key);
       if (entry) { tr.dataset.scoop = key; scoopIn.value = key; }
       refreshRecipe();
     });
@@ -2308,12 +2490,13 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
   }
 
   function allowedProcessedScoops(dishName) {
-    const merged = mergeDishOutScoopEntries(dishName, recipeScoopPickerRows(dishName));
-    if (merged.length) return merged;
-    if (!dishName) return [];
-    return DISH_OUT_SCOOP_CATALOG.filter(s =>
-      s.dishname.toLowerCase() === dishName.toLowerCase()
-    );
+    const name = (dishName || "").trim();
+    if (!name) return [];
+    return recipeScoopPickerRows(name).map(s => ({
+      dishname: name,
+      dish_out_scoop: s.scoop_name,
+      destination_unit: s.destination_unit
+    }));
   }
 
   function afterDishScoopsLoaded(dishName) {
@@ -2535,6 +2718,9 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       }
     });
     refreshRecipe();
+    if (typeof RecipeCost !== "undefined" && RecipeCost.loadSavedLines) {
+      RecipeCost.loadSavedLines();
+    }
   }
 
   function refreshRecipe() {
@@ -2955,6 +3141,8 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     renderCfgWarnBanner(loadResult);
     try {
       await applyInventoryInDeepLink();
+      await applyInventoryOutDeepLink();
+      await applyRecipeDeepLink();
     } catch (e) {
       console.error("Deep link load failed:", e);
     }

@@ -44,6 +44,7 @@
   <p class="sub">
     Physical counts for <strong>processed / semi-finished dishes</strong> (<code>dishes.dish_code</code> not starting with <code>D</code>).
     Stored in <code>kitchen_stock_processed_baselines</code> as qty in <strong>gm</strong>.
+    Display scoop from <code>dishes_inventory</code> (<code>_inventory</code>); cost from <code>dish_cost</code>.
     <a href="kitchen_stock_baselines.html">Raw kitchen baselines</a> · <a href="index.html">Main app</a>
   </p>
 
@@ -86,12 +87,15 @@
               <th>baseline_date</th>
               <th>qty</th>
               <th>destination_unit</th>
+              <th>inventory_scoop</th>
+              <th>dish_cost</th>
+              <th>stock_value</th>
               <th>verified_by</th>
               <th>status</th>
               <th>remarks</th>
             </tr>
           </thead>
-          <tbody id="tbody"><tr><td colspan="9" class="hint">Pick a date and load.</td></tr></tbody>
+          <tbody id="tbody"><tr><td colspan="12" class="hint">Pick a date and load.</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -115,7 +119,7 @@
     <div class="tbl-wrap">
       <table>
         <thead>
-          <tr><th>dish_code</th><th>dish_name</th><th>qty (gm)</th><th>destination_unit</th></tr>
+          <tr><th>dish_code</th><th>dish_name</th><th>qty (gm)</th><th>destination_unit</th><th>inventory_scoop</th><th>dish_cost</th></tr>
         </thead>
         <tbody id="createTbody"></tbody>
       </table>
@@ -167,7 +171,7 @@ const ProcessedBaselines = (function () {
     const tbody = document.getElementById('tbody');
     document.getElementById('csvBtn').disabled = !lastRows.length;
     if (!lastRows.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="hint">Pick a date and load.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" class="hint">Pick a date and load.</td></tr>';
       return;
     }
     tbody.innerHTML = lastRows.map((r) => {
@@ -182,6 +186,9 @@ const ProcessedBaselines = (function () {
         <td>${escapeHtml(fmtDateInput(r.baseline_date))}</td>
         <td class="num"><input type="text" class="qty-edit" data-id="${rid}" data-original="${qtyVal}" value="${qtyVal}" /></td>
         <td>${escapeHtml(r.destination_unit || 'gm')}</td>
+        <td>${escapeHtml(r.inventory_scoop_wire || '')}</td>
+        <td class="num">${escapeHtml(r.dish_cost != null ? r.dish_cost : '')}</td>
+        <td class="num">${escapeHtml(r.stock_value != null ? r.stock_value : '')}</td>
         <td>${escapeHtml(r.verified_by || '')}</td>
         <td><select class="status-edit" data-id="${rid}" data-original="${stVal}">
           <option value="ACTIVE"${stVal === 'ACTIVE' ? ' selected' : ''}>ACTIVE</option>
@@ -296,7 +303,7 @@ const ProcessedBaselines = (function () {
 
   async function exportCsv() {
     if (!lastRows.length) return;
-    const cols = ['id','dish_code','dish_name','baseline_date','qty','destination_unit','verified_by','status','remarks'];
+    const cols = ['id','dish_code','dish_name','baseline_date','qty','destination_unit','inventory_scoop_wire','dish_cost','stock_value','verified_by','status','remarks'];
     const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
     const lines = [cols.join(',')];
     for (const r of lastRows) {

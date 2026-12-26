@@ -31,6 +31,7 @@ const {
     runSeedData,
     getDbInfo,
     checkDbConnection,
+    pgClientEnv,
     recreateDatabaseFromDump,
     loadRecipeByDish,
     loadRecipeByDishcode,
@@ -38,6 +39,7 @@ const {
     runDishCostValidation,
     calculateAllDishCostsToStaging,
     recalculateChangedDishCostsToStaging,
+    listDishCostLines,
     runRawMaterialEstimator,
     listDishesForCostCalculation,
     ensureItemReportTable,
@@ -57,6 +59,8 @@ const { registerPetpoojaExecutiveSummaryPageRoutes } = require('./petpooja_execu
 const {
     registerKitchenStockProcessedBaselinesPageRoutes
 } = require('./kitchen_stock_processed_baselines_page_api');
+const { registerRawMaterialsScoopPageRoutes } = require('./raw_materials_scoop_page_api');
+const { registerDishesScoopPageRoutes } = require('./dishes_scoop_page_api');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -68,7 +72,7 @@ app.use(express.json({ limit: '25mb' }));
 app.use((req, res, next) => {
     if (!req.path.startsWith('/api/')) return next();
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.setHeader(
         'Access-Control-Allow-Headers',
         'Content-Type, X-Confirm-Recreate, X-Dump-Filename'
@@ -114,15 +118,17 @@ app.post(
     }
 );
 
-app.use('/data', express.static(path.join(__dirname, 'data')));
-app.use(express.static(path.join(__dirname))); // serves index.html, excelToCSV.html, report.js
-
 registerStockBaselinesPageRoutes(app);
 registerKitchenStockBaselinesPageRoutes(app);
 registerSavedSqlAnalysesPageRoutes(app);
 registerPetpoojaExpensesPageRoutes(app);
 registerPetpoojaExecutiveSummaryPageRoutes(app);
 registerKitchenStockProcessedBaselinesPageRoutes(app);
+registerRawMaterialsScoopPageRoutes(app);
+registerDishesScoopPageRoutes(app);
+
+app.use('/data', express.static(path.join(__dirname, 'data')));
+app.use(express.static(path.join(__dirname))); // serves index.html, excelToCSV.html, report.js
 
 /*
  * POST /api/orders
@@ -318,6 +324,21 @@ app.post('/api/dish-cost/recalculate-changed-to-staging', async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error('POST /api/dish-cost/recalculate-changed-to-staging error:', err);
+        res.status(500).json({ error: 'Database error', detail: err.message });
+    }
+});
+
+/*
+ * GET /api/dish-cost/lines?dishcode=
+ * Latest dish_cost_lines rows (per dish). Empty dishcode = latest version of every dish.
+ */
+app.get('/api/dish-cost/lines', async (req, res) => {
+    try {
+        const dishcode = (req.query.dishcode || req.query.dish_code || '').trim();
+        const result = await listDishCostLines(dishcode);
+        res.json(result);
+    } catch (err) {
+        console.error('GET /api/dish-cost/lines error:', err);
         res.status(500).json({ error: 'Database error', detail: err.message });
     }
 });
@@ -563,7 +584,7 @@ app.get('/api/scoop-config', async (req, res) => {
 
 /*
  * GET /api/scoop-config/by-dishcode?dishcode=P8
- * All scoop_config rows for a dish (scoop_item_id = dish code).
+ * dishes_scoop reciepe lookup rows for a dish. No scoop_config fallback.
  */
 app.get('/api/scoop-config/by-dishcode', async (req, res) => {
     const dishcode = req.query.dishcode || req.query.dish_code || null;
@@ -639,7 +660,8 @@ app.post('/api/dish-cost/upsert-from-staging', async (req, res) => {
 });
 
 /*
- * GET /api/current-stock/by-pgno?pgNo=optional — SELECT from view current_stock_by_pgno
+ * GET /api/current-stock/by-pgno?pgNo=optional — SELECT from view current_stock_by_pgno_v2
+ * (legacy current_stock_by_pgno / scoop_config sunset later).
  */
 app.get('/api/current-stock/by-pgno', async (req, res) => {
     const pgNo = (req.query.pgNo || req.query.pgno || '').trim();
@@ -674,15 +696,16 @@ app.get('/api/pgdump', (req, res) => {
     const chunks = [];
     let stderr = '';
 
+    const dumpDb = process.env.PGDATABASE || 'poc';
     const dump = spawn('pg_dump', [
         '-h', process.env.PGHOST || 'db',
         '-p', String(process.env.PGPORT || 5432),
         '-U', process.env.PGUSER || 'poc',
-        '-d', process.env.PGDATABASE || 'poc',
+        '-d', dumpDb,
         '--no-owner',
         '--no-acl'
     ], {
-        env: { ...process.env, PGPASSWORD: process.env.PGPASSWORD || 'poc_secret' }
+        env: pgClientEnv(dumpDb)
     });
 
     dump.stdout.on('data', chunk => chunks.push(chunk));

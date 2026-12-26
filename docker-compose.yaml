@@ -98,8 +98,20 @@ services:
       - ./sql_creator.js:/app/sql_creator.js:ro
       - ./analysis.html:/app/analysis.html:ro
       - ./analysis.js:/app/analysis.js:ro
+      - ./current_stock.html:/app/current_stock.html:ro
+      - ./current_stock.js:/app/current_stock.js:ro
       - ./rmc_bill_review.html:/app/rmc_bill_review.html:ro
       - ./rmc_bill_review.js:/app/rmc_bill_review.js:ro
+      - ./dish_cost_lines_review.html:/app/dish_cost_lines_review.html:ro
+      - ./dish_cost_lines_review.js:/app/dish_cost_lines_review.js:ro
+      - ./raw_material_scoop_fix_bill_scoop.html:/app/raw_material_scoop_fix_bill_scoop.html:ro
+      - ./raw_material_scoop_fix_bill_scoop.js:/app/raw_material_scoop_fix_bill_scoop.js:ro
+      - ./raw_material_scoop_fix_out_scoop.html:/app/raw_material_scoop_fix_out_scoop.html:ro
+      - ./raw_material_scoop_fix_out_scoop.js:/app/raw_material_scoop_fix_out_scoop.js:ro
+      - ./raw_material_scoop_fix_recipe_scoop.html:/app/raw_material_scoop_fix_recipe_scoop.html:ro
+      - ./raw_material_scoop_fix_recipe_scoop.js:/app/raw_material_scoop_fix_recipe_scoop.js:ro
+      - ./dish_scoop_fix_recipe_scoop.html:/app/dish_scoop_fix_recipe_scoop.html:ro
+      - ./dish_scoop_fix_recipe_scoop.js:/app/dish_scoop_fix_recipe_scoop.js:ro
       - ./saved_sql_analyses_client.js:/app/saved_sql_analyses_client.js:ro
       - ./saved_sql_analyses_page_api.js:/app/saved_sql_analyses_page_api.js:ro
       - ./scripts/46_saved_sql_analyses.sql:/app/scripts/46_saved_sql_analyses.sql:ro
@@ -113,6 +125,12 @@ services:
       - ./scripts/48_petpooja_executive_summary.sql:/app/scripts/48_petpooja_executive_summary.sql:ro
       - ./rawMaterialScoopNames.html:/app/rawMaterialScoopNames.html:ro
       - ./rawMaterialScoopNames.js:/app/rawMaterialScoopNames.js:ro
+      - ./raw_materials_scoop.html:/app/raw_materials_scoop.html:ro
+      - ./raw_materials_scoop.js:/app/raw_materials_scoop.js:ro
+      - ./raw_materials_scoop_page_api.js:/app/raw_materials_scoop_page_api.js:ro
+      - ./dishes_scoop.html:/app/dishes_scoop.html:ro
+      - ./dishes_scoop.js:/app/dishes_scoop.js:ro
+      - ./dishes_scoop_page_api.js:/app/dishes_scoop_page_api.js:ro
       - ./report.js:/app/report.js:ro
       - ./recipeCost.js:/app/recipeCost.js:ro
       - ./recipeCostQueries.js:/app/recipeCostQueries.js:ro
@@ -135,6 +153,8 @@ services:
       - ./scoopDishLoader.js:/app/scoopDishLoader.js:ro
       - ./staticDataFetcher.js:/app/staticDataFetcher.js:ro
       - ./staticDataQueries.js:/app/staticDataQueries.js:ro
+      - ./rmScoopBillIn.js:/app/rmScoopBillIn.js:ro
+      - ./dishScoop.js:/app/dishScoop.js:ro
       - ./rawMaterialEstimator.js:/app/rawMaterialEstimator.js:ro
       - ./recipeWalkShared.js:/app/recipeWalkShared.js:ro
       - ./rawMaterialEstimatorCsv.js:/app/rawMaterialEstimatorCsv.js:ro
@@ -155,10 +175,10 @@ services:
       PGMAINTDATABASE: ${PGMAINTDATABASE:-postgres}
       PGUSER: ${PGUSER:-poc}
       PGPASSWORD: ${PGPASSWORD:-poc_secret}
-      # Neon only — set in .env when using managed Postgres (do not set empty; breaks pg_dump)
-      # PGSSLMODE: ${PGSSLMODE}
-      # PGSSL: ${PGSSL}
-      # DATABASE_URL: ${DATABASE_URL}
+      # Local: disable (empty string makes pg_dump fail: invalid sslmode). Neon profile: require.
+      PGSSLMODE: ${PGSSLMODE:-disable}
+      PGSSL: ${PGSSL:-}
+      DATABASE_URL: ${DATABASE_URL:-}
     ports:
       - "3050:3000"
     depends_on:
@@ -175,7 +195,7 @@ services:
     volumes:
       - ./excel-csv/site:/usr/share/nginx/html:ro
 
-  # MCP: read-only SQL (Streamable HTTP). Publish: MCP_HTTP_BIND:MCP_HTTP_PORT in .env1 (see .env1.example).
+  # MCP: read-only SQL (Streamable HTTP). POSTGRES_DSN in .env (see .env.local / .env.neon + switch scripts).
   postgres-mcp:
     build:
       context: ./mcp

@@ -74,19 +74,7 @@
     const code = String(dishCode || dishCodeForName(name) || '').trim();
     if (!name && !code) return [];
 
-    const store = global.ScoopConfigStore;
-    if (store && typeof store.getRowsForScoopItem === 'function') {
-      const fromStore = store.getRowsForScoopItem(name, code)
-        .map(toPickerRow)
-        .filter(r => r.scoop_name);
-      const active = filterActiveRows(fromStore);
-      if (active.length) return active;
-    }
-
-    const fromMap = filterActiveRows(rowsFromMap(name, code));
-    if (fromMap.length) return fromMap;
-
-    return [];
+    return filterActiveRows(rowsFromMap(name, code));
   }
 
   function mergeIntoScoopConfigStore(dishName, dishCode, apiRows) {

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Current-stock panel for kitchen_stock_baselines.html.
+ * Current-stock panel for kitchen_stock_baselines.html (catalog + current_stock_by_pgno_v2).
  */
 const KitchenStockBaselineCurrentStock = (function () {
     let deps = {};
@@ -40,7 +40,7 @@ const KitchenStockBaselineCurrentStock = (function () {
         lastRows = rows || [];
         if (meta) {
             meta.textContent = lastRows.length
-                ? `${lastRows.length} item(s) — system stock from current_stock_by_pgno`
+                ? `${lastRows.length} item(s) — system stock from current_stock_by_pgno_v2`
                 : '';
         }
         if (!lastRows.length) {

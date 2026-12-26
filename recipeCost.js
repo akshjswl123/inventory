@@ -114,6 +114,62 @@ const RecipeCost = (function () {
         return s;
     }
 
+    function toBillDateOnly(value) {
+        if (value == null || value === '') return '';
+        if (value instanceof Date && !Number.isNaN(value.getTime())) {
+            return value.toISOString().slice(0, 10);
+        }
+        const s = String(value).trim();
+        const m = s.match(/(19|20)\d{2}-\d{2}-\d{2}/);
+        if (m) return m[0];
+        const d = new Date(s);
+        if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+        return '';
+    }
+
+    function buildFixBillHref(row) {
+        const billno = String(row.billno || row.based_on_billno || '').trim();
+        if (!billno) return '';
+        const dt = toBillDateOnly(row.bill_dt);
+        const pgNo = String(row.pgNo_or_dishCode || '').trim();
+        const kind = String(row.line_kind || '').toLowerCase();
+        const params = new URLSearchParams({ tab: 'in', billNo: billno });
+        if (dt) params.set('dt', dt);
+        if (pgNo && kind === 'raw') params.set('pgNo', pgNo);
+        return 'index.html?' + params.toString();
+    }
+
+    function pickDisplayColumns(allColumns) {
+        const preferred = [
+            'fix_bill',
+            'row_kind',
+            'itemname',
+            'pgNo_or_dishCode',
+            'receipescoop',
+            'qty',
+            'destination_unit',
+            'scoop_factor',
+            'rate',
+            'line_cost',
+            'billno',
+            'bill_dt',
+            'scoop_source',
+            'scoop_core',
+            'cost_calculation',
+            'dish_cost',
+            'incomplete'
+        ];
+        const set = new Set(allColumns || []);
+        const cols = ['fix_bill'];
+        preferred.forEach((c) => {
+            if (c !== 'fix_bill' && set.has(c)) cols.push(c);
+        });
+        (allColumns || []).forEach((c) => {
+            if (!cols.includes(c)) cols.push(c);
+        });
+        return cols;
+    }
+
     function filterRowsForDisplay(rows, dishcode) {
         const code = (dishcode || '').trim().toUpperCase();
         let list = rows.slice();
@@ -130,17 +186,28 @@ const RecipeCost = (function () {
         const table = document.getElementById('recipeCostResult');
         if (!table) return;
         table.innerHTML = '';
-        if (!columns.length) return;
+        if (!columns.length && !(rows && rows.length)) return;
 
+        const displayCols = pickDisplayColumns(columns);
         const thead = document.createElement('thead');
-        thead.innerHTML = '<tr>' + columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>';
+        thead.innerHTML = '<tr>' + displayCols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>';
         table.appendChild(thead);
 
         const tbody = document.createElement('tbody');
         rows.forEach(row => {
             const tr = document.createElement('tr');
             if (row.row_kind === 'dish_total') tr.style.fontWeight = '600';
-            tr.innerHTML = columns.map(c => '<td>' + esc(formatCell(c, row[c])) + '</td>').join('');
+            tr.innerHTML = displayCols.map((c) => {
+                if (c === 'fix_bill') {
+                    const href = buildFixBillHref(row);
+                    if (!href) return '<td></td>';
+                    return (
+                        '<td><a class="fix-link" href="' + esc(href) +
+                        '" target="_blank" rel="noopener noreferrer">Fix bill</a></td>'
+                    );
+                }
+                return '<td>' + esc(formatCell(c, row[c])) + '</td>';
+            }).join('');
             tbody.appendChild(tr);
         });
         table.appendChild(tbody);
@@ -246,7 +313,10 @@ const RecipeCost = (function () {
                     + ' · ' + (data.dishname || '') + ' (' + (data.dishcode || '') + ')'
                     + ' · Dish cost: ' + formatMoney(data.dishCost)
                     + rateBit
-                    + incompleteBit;
+                    + incompleteBit
+                    + (data.dishCostLinesVersion != null
+                        ? ' · Saved dish_cost_lines v' + data.dishCostLinesVersion
+                        : '');
             }
         } catch (err) {
             showErr(err.message);
@@ -255,6 +325,34 @@ const RecipeCost = (function () {
                 btn.disabled = false;
                 btn.textContent = 'Calculate cost';
             }
+        }
+    }
+
+    async function loadSavedLines() {
+        const { dishcode } = currentDish();
+        if (!dishcode || !isServerMode()) {
+            return;
+        }
+        try {
+            const res = await fetch('/api/dish-cost/lines?dishcode=' + encodeURIComponent(dishcode));
+            const data = await readApiJson(res);
+            if (!res.ok) return;
+            const columns = data.columns || [];
+            const allRows = data.rows || [];
+            if (!allRows.length) return;
+            const displayRows = filterRowsForDisplay(allRows, dishcode);
+            lastResult = { columns, rows: displayRows, allRows };
+            renderTable(columns, displayRows);
+            const meta = document.getElementById('recipeCostMeta');
+            if (meta) {
+                const ver = allRows[0] && allRows[0].dish_cost_version;
+                meta.textContent =
+                    displayRows.length + ' row(s) from dish_cost_lines'
+                    + (ver != null ? ' v' + ver : '')
+                    + ' · ' + (dishcode || '');
+            }
+        } catch (_e) {
+            /* keep current table */
         }
     }
 
@@ -279,7 +377,8 @@ const RecipeCost = (function () {
     return {
         calculate,
         clear,
-        currentDish
+        currentDish,
+        loadSavedLines
     };
 })();
 

@@ -70,6 +70,32 @@ const SavedSqlAnalysesClient = (function () {
             .replace(/"/g, '&quot;');
     }
 
+    /** Relative app pages and http(s) only — never javascript:/data:. */
+    function safeHref(value) {
+        const s = value == null ? '' : String(value).trim();
+        if (!s) return '';
+        if (/^(javascript|data|vbscript):/i.test(s)) return '';
+        if (/^https?:\/\//i.test(s)) return s;
+        if (/^[\w.-]+\.html(\?|#|$)/i.test(s)) return s;
+        if (/^\/[\w./-]+\.html(\?|#|$)/i.test(s)) return s;
+        return '';
+    }
+
+    function cellHtml(col, value) {
+        if (value == null || value === '') return '';
+        const href = safeHref(value);
+        if (!href) return esc(value);
+        const colName = col == null ? '' : String(col);
+        const label = /^(link|fix_bill|href|url)$/i.test(colName) ? 'Fix bill' : String(value);
+        return (
+            '<a href="' +
+            esc(href) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            esc(label) +
+            '</a>'
+        );
+    }
+
     function renderResultTable(tableEl, metaEl, errEl, data, elapsedMs) {
         if (errEl) {
             errEl.className = '';
@@ -98,7 +124,7 @@ const SavedSqlAnalysesClient = (function () {
         rows.forEach((row) => {
             const tr = document.createElement('tr');
             tr.innerHTML = columns
-                .map((c) => '<td>' + esc(row[c] == null ? '' : row[c]) + '</td>')
+                .map((c) => '<td>' + cellHtml(c, row[c]) + '</td>')
                 .join('');
             tbody.appendChild(tr);
         });

@@ -1,6 +1,7 @@
 -- stock_baselines — physical verification anchor per pgNo (ACTIVE / RETIRED)
 -- Apply: psql -h localhost -p 5433 -U poc -d poc -f scripts/38_stock_baselines.sql
--- Then: psql ... -f scripts/32_current_stock_by_pgno.sql
+-- Then: psql ... -f scripts/32_current_stock_by_pgno.sql  (legacy scoop_config view, sunset later)
+-- Live qty: psql ... -f scripts/56_current_stock_by_pgno_v2.sql
 
 CREATE TABLE IF NOT EXISTS public.stock_baselines
 (

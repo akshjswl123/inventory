@@ -108,7 +108,7 @@ function validateUsableDishOutForm() {
   if (!scoop) return { ok: false, error: "Select a processed scoop for Dish Out." };
   if (qtyScoops <= 0) return { ok: false, error: "Enter qty of scoops for Dish Out (decimals allowed, e.g. 2.6)." };
   const scoopRow = resolveScoopConfigRow(scoop, dishName);
-  if (!scoopRow) return { ok: false, error: "Scoop not found in scoop_config for this dish." };
+  if (!scoopRow) return { ok: false, error: "Scoop not found in dishes_scoop lookups for this dish." };
   if (!isAllowedUsableProcessedDestUnit(scoopRow.destination_unit)) {
     return {
       ok: false,
@@ -142,34 +142,64 @@ function unitsPerScoopFromConfigRow(row) {
   return null;
 }
 
+/** TODO: Make all dishes_scoop with uppercase as dishname */
+function scoopWireCoreKeyLocal(wire) {
+  return String(wire || "")
+    .trim()
+    .toLowerCase()
+    .replace(/_(reciepe|out|in|inventory)$/i, "");
+}
+
+function findScoopPickerInRows(rows, scoopName) {
+  const sn = String(scoopName || "").trim().toLowerCase();
+  if (!sn) return null;
+  const core = scoopWireCoreKeyLocal(sn);
+  let coreHit = null;
+  for (const r of rows || []) {
+    const name = String(r.scoop_name || r.dish_out_scoop || "").trim().toLowerCase();
+    if (!name) continue;
+    if (name === sn) return r;
+    if (!coreHit && scoopWireCoreKeyLocal(name) === core) coreHit = r;
+  }
+  return coreHit;
+}
+
 function resolveScoopConfigRow(scoopName, dishName) {
   const sn = String(scoopName || "").trim();
   if (!sn) return null;
-  const config = (typeof window !== "undefined" && window.SCOOP_CONFIG) || [];
-  const fromAll = config.find(r => String(r.scoop_name || r.scoopName || "").trim() === sn);
-  if (fromAll) {
-    return {
-      scoop_name: fromAll.scoop_name || fromAll.scoopName,
-      destination_unit: fromAll.destination_unit || fromAll.destinationUnit || "",
-      factor: fromAll.factor,
-      qty_in_grams: fromAll.qty_in_grams != null ? fromAll.qty_in_grams : fromAll.qtyInGrams,
-      qty_in_ml: fromAll.qty_in_ml != null ? fromAll.qty_in_ml : fromAll.qtyInMl,
-      qty_in_piece: fromAll.qty_in_piece != null ? fromAll.qty_in_piece : fromAll.qtyInPiece
-    };
-  }
   const map = (typeof window !== "undefined" && window.SCOOP_CONFIG_BY_DISH_NAME) || {};
   const nameKey = String(dishName || "").trim().toLowerCase();
   const codeKey = String(getRecipeDishCode(dishName) || "").trim().toLowerCase();
+  let reciepeHit = null;
   for (const key of [codeKey, nameKey]) {
     if (!key) continue;
-    const rows = map[key] || [];
-    const hit = rows.find(r => String(r.scoop_name || "").trim() === sn);
-    if (hit) return hit;
+    const hit = findScoopPickerInRows(map[key] || [], sn);
+    if (hit) {
+      reciepeHit = hit;
+      break;
+    }
   }
-  return null;
+  const outCat = (typeof window !== "undefined" && window.DISH_OUT_SCOOP_CATALOG) || [];
+  const outRows = outCat.filter(
+    (s) => String(s.dishname || "").trim().toLowerCase() === nameKey
+  );
+  const outHit = findScoopPickerInRows(
+    outRows.map((s) => ({
+      scoop_name: s.dish_out_scoop,
+      destination_unit: s.destination_unit
+    })),
+    sn
+  );
+  if (outHit && reciepeHit) {
+    return Object.assign({}, reciepeHit, {
+      scoop_name: outHit.scoop_name || reciepeHit.scoop_name,
+      destination_unit: outHit.destination_unit || reciepeHit.destination_unit
+    });
+  }
+  return outHit || reciepeHit;
 }
 
-/** inGm / inML / inPiece from qtyOfScoops × units_per_scoop (scoop_config). */
+/** inGm / inML / inPiece from qtyOfScoops × units_per_scoop (dishes_scoop lookups). */
 function computeUsableDishOutQtyCols(scoopRow, qtyScoops) {
   const dest = normUsableDestUnit(scoopRow && scoopRow.destination_unit);
   const ups = unitsPerScoopFromConfigRow(scoopRow);
@@ -611,7 +641,9 @@ function populateInRow(tr, row) {
 
   const scoopIn = tr.querySelector(".i-scoop");
   const scoopVal = row.scoopin || row.scoop_in || "";
-  const scoops = (window.SCOOP_IN_CATALOG || []).filter(s => s.itemname === window.CATALOG[ci].itemname);
+  const scoops = (window.ScoopStaticBuilders && window.ScoopStaticBuilders.scoopInCatalogForMaterial)
+    ? window.ScoopStaticBuilders.scoopInCatalogForMaterial(window.CATALOG, ci, window.SCOOP_IN_CATALOG || [])
+    : (window.SCOOP_IN_CATALOG || []).filter(s => s.itemname === window.CATALOG[ci].itemname);
   scoopIn.disabled = scoops.length === 0;
 
   if (scoopVal) {
@@ -745,7 +777,9 @@ function populateOutRow(tr, row) {
 
   const scoopIn = tr.querySelector(".i-scoop");
   const scoopVal = row.scoop_out || row.scoopout || "";
-  const scoops = (window.SCOOP_OUT_CATALOG || []).filter(s => s.itemname === window.CATALOG[ci].itemname);
+  const scoops = (window.ScoopStaticBuilders && window.ScoopStaticBuilders.scoopOutCatalogForMaterial)
+    ? window.ScoopStaticBuilders.scoopOutCatalogForMaterial(window.CATALOG, ci, window.SCOOP_OUT_CATALOG || [])
+    : (window.SCOOP_OUT_CATALOG || []).filter(s => s.itemname === window.CATALOG[ci].itemname);
   scoopIn.disabled = scoops.length === 0;
 
   if (scoopVal) {
@@ -1072,7 +1106,14 @@ function populateRecipeRow(tr, row) {
 
   const scoopIn = tr.querySelector(".i-scoop");
   const scoopVal = row.receipescoop || row.recipescoop || "";
-  const scoops = (window.RECIPE_SCOOP_CATALOG || []).filter(s => s.recipeItemName === window.RECIPE_CATALOG[ci].recipeItemName);
+  const scoops = (window.ScoopStaticBuilders && window.ScoopStaticBuilders.scoopRecipeCatalogForMaterial)
+    ? window.ScoopStaticBuilders.scoopRecipeCatalogForMaterial(window.RECIPE_CATALOG, ci, window.RECIPE_SCOOP_CATALOG || [])
+    : (window.RECIPE_SCOOP_CATALOG || []).filter(s => {
+        const e = window.RECIPE_CATALOG[ci];
+        const sPg = s.pgNo != null ? String(s.pgNo).trim() : "";
+        if (sPg && e.pgNo) return sPg === String(e.pgNo).trim();
+        return s.recipeItemName === e.recipeItemName;
+      });
   scoopIn.disabled = scoops.length === 0;
 
   if (scoopVal) {
@@ -1282,7 +1323,8 @@ function lookupDishByCode(dishcode) {
   ) || null;
 }
 
-async function loadRecipeFromDbForCurrentDish() {
+async function loadRecipeFromDbForCurrentDish(opts) {
+  const silent = opts && opts.silent;
   const dishName = document.getElementById("recipeDishName").value.trim();
   const dishCode = document.getElementById("recipeDishCode").value.trim();
   if (!dishName && !dishCode) {
@@ -1320,6 +1362,7 @@ async function loadRecipeFromDbForCurrentDish() {
   const code = fetched.dishcode || dishCode;
   let msg = 'Loaded latest recipe for "' + label + '"' + (code ? ' (' + code + ')' : '') + '.';
   if (result.skipped) msg += " " + result.skipped + " unrecognized row(s) skipped.";
+  if (silent) console.info(msg);
   return { ok: true, message: msg, ...result };
 }
 

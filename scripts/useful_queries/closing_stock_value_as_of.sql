@@ -1,9 +1,10 @@
 -- Closing stock quantity and value as of a calendar date.
 -- pgAdmin: edit as_of_date below ('YYYY-MM-DD'), run all.
 --
--- Stock qty: latest ACTIVE stock_baselines per pgNo + bill in/out with
---   baseline_date < move_dt <= as_of_date (same scoop_config rules as current_stock_by_pgno).
--- Stock value: qty in raw_materials_destination_unit × latest raw_materials_cost rate for that unit.
+-- Qty conversion matches current_stock_by_pgno_v2 (not legacy scoop_config view):
+--   in  → raw_materials_scoop + raw_materials_in  (_in)
+--   out → raw_materials_scoop + raw_materials_out (_out)
+-- Rate: latest raw_materials_cost dest rate, else initail_raw_materail_cost_billno_reciepe.
 
 WITH params AS (
     SELECT '2026-12-01'::date AS as_of_date   -- <<< change closing date
@@ -67,29 +68,67 @@ move_out_window AS (
     WHERE m.move_dt <= p.as_of_date
       AND (ab.pgno IS NULL OR m.move_dt > ab.baseline_date)
 ),
+rm_in_lookup AS (
+    SELECT DISTINCT ON (s.pgno, s.wire)
+        s.pgno, s.wire, s.destination_unit, s.factor, s.qty_in_grams, s.qty_in_ml, s.qty_in_piece
+    FROM (
+        SELECT
+            TRIM(rmi.pg_no) AS pgno,
+            LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+                || '_' || LOWER(TRIM(rms.scoop_name))
+                || COALESCE(NULLIF(LOWER(TRIM(rmi.suffix)), ''), '_in') AS wire,
+            LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+            rms.factor, rms.qty_in_grams, rms.qty_in_ml, rms.qty_in_piece, rms.version, rms.scoop_id
+        FROM public.raw_materials_in rmi
+        INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmi.scoop_id
+        LEFT JOIN public.raw_material_selected_scoop rss
+            ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmi.pg_no)
+        LEFT JOIN public.raw_materials_destination_unit rdu
+            ON TRIM(rdu.pg_no) = TRIM(rms.scoop_item_id)
+        WHERE LOWER(TRIM(rms.status)) = 'active'
+          AND LOWER(TRIM(COALESCE(rdu.destination_unit, ''))) IN ('gm', 'ml', 'piece')
+    ) s
+    ORDER BY s.pgno, s.wire, s.version DESC, s.scoop_id DESC
+),
+rm_out_lookup AS (
+    SELECT DISTINCT ON (s.pgno, s.wire)
+        s.pgno, s.wire, s.destination_unit, s.factor, s.qty_in_grams, s.qty_in_ml, s.qty_in_piece
+    FROM (
+        SELECT
+            TRIM(rmo.pg_no) AS pgno,
+            LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+                || '_' || LOWER(TRIM(rms.scoop_name))
+                || COALESCE(NULLIF(LOWER(TRIM(rmo.suffix)), ''), '_out') AS wire,
+            LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+            rms.factor, rms.qty_in_grams, rms.qty_in_ml, rms.qty_in_piece, rms.version, rms.scoop_id
+        FROM public.raw_materials_out rmo
+        INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmo.scoop_id
+        LEFT JOIN public.raw_material_selected_scoop rss
+            ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmo.pg_no)
+        LEFT JOIN public.raw_materials_destination_unit rdu
+            ON TRIM(rdu.pg_no) = TRIM(rms.scoop_item_id)
+        WHERE LOWER(TRIM(rms.status)) = 'active'
+          AND LOWER(TRIM(COALESCE(rdu.destination_unit, ''))) IN ('gm', 'ml', 'piece')
+    ) s
+    ORDER BY s.pgno, s.wire, s.version DESC, s.scoop_id DESC
+),
 in_converted AS (
     SELECT m.pgno,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'gm' THEN m.qty * COALESCE(sc.qty_in_grams, sc.factor, 1::numeric) ELSE 0 END AS add_gm,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'ml' THEN m.qty * COALESCE(sc.qty_in_ml, sc.factor, 1::numeric) ELSE 0 END AS add_ml,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'piece' THEN m.qty * COALESCE(sc.qty_in_piece, sc.factor, 1::numeric) ELSE 0 END AS add_piece
+        CASE sc.destination_unit WHEN 'gm' THEN m.qty * COALESCE(sc.qty_in_grams, sc.factor, 1::numeric) ELSE 0 END AS add_gm,
+        CASE sc.destination_unit WHEN 'ml' THEN m.qty * COALESCE(sc.qty_in_ml, sc.factor, 1::numeric) ELSE 0 END AS add_ml,
+        CASE sc.destination_unit WHEN 'piece' THEN m.qty * COALESCE(sc.qty_in_piece, sc.factor, 1::numeric) ELSE 0 END AS add_piece
     FROM move_in_window m
-    INNER JOIN public.scoop_config sc
-        ON sc.scoop_name = m.scoop_name
-       AND TRIM(sc.scoop_item_id) = m.pgno
-       AND LOWER(TRIM(sc.scoop_item_name)) = LOWER(m.itemname)
-       AND LOWER(TRIM(sc.destination_unit)) IN ('gm', 'ml', 'piece')
+    INNER JOIN rm_in_lookup sc
+        ON sc.pgno = m.pgno AND sc.wire = LOWER(TRIM(m.scoop_name))
 ),
 out_converted AS (
     SELECT m.pgno,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'gm' THEN m.qty * COALESCE(sc.qty_in_grams, sc.factor, 1::numeric) ELSE 0 END AS sub_gm,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'ml' THEN m.qty * COALESCE(sc.qty_in_ml, sc.factor, 1::numeric) ELSE 0 END AS sub_ml,
-        CASE LOWER(TRIM(sc.destination_unit)) WHEN 'piece' THEN m.qty * COALESCE(sc.qty_in_piece, sc.factor, 1::numeric) ELSE 0 END AS sub_piece
+        CASE sc.destination_unit WHEN 'gm' THEN m.qty * COALESCE(sc.qty_in_grams, sc.factor, 1::numeric) ELSE 0 END AS sub_gm,
+        CASE sc.destination_unit WHEN 'ml' THEN m.qty * COALESCE(sc.qty_in_ml, sc.factor, 1::numeric) ELSE 0 END AS sub_ml,
+        CASE sc.destination_unit WHEN 'piece' THEN m.qty * COALESCE(sc.qty_in_piece, sc.factor, 1::numeric) ELSE 0 END AS sub_piece
     FROM move_out_window m
-    INNER JOIN public.scoop_config sc
-        ON sc.scoop_name = m.scoop_name
-       AND TRIM(sc.scoop_item_id) = m.pgno
-       AND LOWER(TRIM(sc.scoop_item_name)) = LOWER(m.itemname)
-       AND LOWER(TRIM(sc.destination_unit)) IN ('gm', 'ml', 'piece')
+    INNER JOIN rm_out_lookup sc
+        ON sc.pgno = m.pgno AND sc.wire = LOWER(TRIM(m.scoop_name))
 ),
 tot_in AS (
     SELECT pgno, SUM(add_gm) AS total_in_gm, SUM(add_ml) AS total_in_ml, SUM(add_piece) AS total_in_piece
@@ -126,13 +165,19 @@ catalog_names AS (
 rmc_latest AS (
     SELECT DISTINCT ON (TRIM("pgNo"))
         TRIM("pgNo") AS pgno,
-        ratepergram,
-        rateperml,
-        rateperpiece,
-        based_on_billno,
-        version
+        ratepergram, rateperml, rateperpiece, based_on_billno, version
     FROM public.raw_materials_cost
     ORDER BY TRIM("pgNo"), version DESC, last_updated_at DESC, id DESC
+),
+initail_rate AS (
+    SELECT DISTINCT ON (UPPER(TRIM(r."pgNo")))
+        TRIM(r."pgNo") AS pgno,
+        NULLIF(r.rateperkg, 0) / 1000.0 AS ratepergram,
+        NULLIF(r.rateperlitre, 0) / 1000.0 AS rateperml,
+        NULLIF(r.rateperpiece, 0) AS rateperpiece,
+        COALESCE(NULLIF(TRIM(r.based_on_billno), ''), 'recipe') AS based_on_billno
+    FROM public.initail_raw_materail_cost_billno_reciepe r
+    ORDER BY UPPER(TRIM(r."pgNo")), r.source_row_id DESC
 ),
 valued AS (
     SELECT
@@ -143,27 +188,35 @@ valued AS (
         s.stock_gm,
         s.stock_ml,
         s.stock_piece,
-        r.ratepergram,
-        r.rateperml,
-        r.rateperpiece,
-        r.based_on_billno,
+        CASE LOWER(TRIM(du.destination_unit))
+            WHEN 'gm' THEN COALESCE(r.ratepergram, i.ratepergram)
+            WHEN 'ml' THEN COALESCE(r.rateperml, i.rateperml)
+            WHEN 'piece' THEN COALESCE(r.rateperpiece, i.rateperpiece)
+        END AS rate_per_unit,
+        CASE
+            WHEN LOWER(TRIM(du.destination_unit)) = 'gm' AND r.ratepergram IS NOT NULL THEN r.based_on_billno
+            WHEN LOWER(TRIM(du.destination_unit)) = 'ml' AND r.rateperml IS NOT NULL THEN r.based_on_billno
+            WHEN LOWER(TRIM(du.destination_unit)) = 'piece' AND r.rateperpiece IS NOT NULL THEN r.based_on_billno
+            ELSE i.based_on_billno
+        END AS based_on_billno,
+        CASE
+            WHEN LOWER(TRIM(du.destination_unit)) = 'gm' AND r.ratepergram IS NOT NULL THEN 'raw_materials_cost'
+            WHEN LOWER(TRIM(du.destination_unit)) = 'ml' AND r.rateperml IS NOT NULL THEN 'raw_materials_cost'
+            WHEN LOWER(TRIM(du.destination_unit)) = 'piece' AND r.rateperpiece IS NOT NULL THEN 'raw_materials_cost'
+            WHEN i.pgno IS NOT NULL THEN 'initail_raw_materail_cost_billno_reciepe'
+            ELSE NULL
+        END AS rate_source,
         CASE LOWER(TRIM(du.destination_unit))
             WHEN 'gm' THEN s.stock_gm
             WHEN 'ml' THEN s.stock_ml
             WHEN 'piece' THEN s.stock_piece
             ELSE NULL
         END AS stock_qty,
-        CASE LOWER(TRIM(du.destination_unit))
-            WHEN 'gm' THEN r.ratepergram
-            WHEN 'ml' THEN r.rateperml
-            WHEN 'piece' THEN r.rateperpiece
-            ELSE NULL
-        END AS rate_per_unit,
         ROUND(
             CASE LOWER(TRIM(du.destination_unit))
-                WHEN 'gm' THEN COALESCE(s.stock_gm, 0) * COALESCE(r.ratepergram, 0)
-                WHEN 'ml' THEN COALESCE(s.stock_ml, 0) * COALESCE(r.rateperml, 0)
-                WHEN 'piece' THEN COALESCE(s.stock_piece, 0) * COALESCE(r.rateperpiece, 0)
+                WHEN 'gm' THEN COALESCE(s.stock_gm, 0) * COALESCE(r.ratepergram, i.ratepergram, 0)
+                WHEN 'ml' THEN COALESCE(s.stock_ml, 0) * COALESCE(r.rateperml, i.rateperml, 0)
+                WHEN 'piece' THEN COALESCE(s.stock_piece, 0) * COALESCE(r.rateperpiece, i.rateperpiece, 0)
                 ELSE 0
             END::numeric,
             2
@@ -172,6 +225,7 @@ valued AS (
     LEFT JOIN catalog_names cn ON cn.pgno = s.pgno
     LEFT JOIN public.raw_materials_destination_unit du ON TRIM(du.pg_no) = s.pgno
     LEFT JOIN rmc_latest r ON r.pgno = s.pgno
+    LEFT JOIN initail_rate i ON UPPER(i.pgno) = UPPER(s.pgno)
     WHERE COALESCE(s.stock_gm, 0) <> 0
        OR COALESCE(s.stock_ml, 0) <> 0
        OR COALESCE(s.stock_piece, 0) <> 0

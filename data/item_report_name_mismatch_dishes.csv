@@ -1,0 +1,25 @@
+item_report_name,match_to_dishes,dish_code,dishes_name,dinein_menu_name,problem
+COCKTAIL RICE,exact,D032,COCKTAIL RICE,Cocktaill Rice,POS matches dishes; menu typo (extra l)
+MUSHROOM DO PYAZA,exact,D055,MUSHROOM DO PYAZA,Mushroom Masala,POS matches dishes; wrong menu name on code
+Paneer Butter Masala Rice Bowl,exact,D167,Paneer Butter Masala Rice BOWL,Paneer Butter Masala Rice,POS vs menu wording (BOWL vs Bowl)
+Gobi Manchurian,exact,D016,GOBI MANCHURIAN,,POS matches dishes; add dinein_menu row
+Paneer Bhurji,exact,D044,PANEER BHURJI,,POS matches dishes; add dinein_menu row
+Paneer Khurchan,exact,D043,PANEER  KHURCHAN,,POS matches dishes; add dinein_menu row
+Chili Garlic Noodles,fuzzy,D025,CHILLY GARLIC NOODLES,Chili Garlic Noodlesula,chilly/chili spelling; menu typo Noodlesula
+Honey Chilli Potato,fuzzy,D012,HONEY CHILLY POTATO,Honey Chilly Potato,chilli vs chili spelling
+Friends Starter Box ( For 3 ),fuzzy,DD48,Friends starter box (for 2),Starter Box,different combo size — separate dish if needed
+Paneer Butter Masala Bowl,fuzzy,D167,Paneer Butter Masala Rice BOWL,Paneer Butter Masala Rice,Bowl vs Rice Bowl naming
+Veg Fried Rice.,fuzzy,D034,VEG FRIED RICE,Jain Fried Rice,trailing dot; check correct menu link
+Chinese Manchurian Bowl ( Noodles/rice ) (Fried Rice),no_catalog_match,,,,POS combo line — own dish/menu entry needed
+Chinese Manchurian Bowl ( Noodles/rice ) (Noodles),no_catalog_match,,,,POS combo line — own dish/menu entry needed
+Chilly Garlic Noodles  (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Chilly Garlic Noodles (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Hakka Noodles (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+MANCHURIAN FRIED RICE (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Manchurian Fried Rice (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+MANCHURIAN NOODLES (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Manchurian Noodles (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Paneer Fried Rice (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+SCHEZWAN FRIED RICE (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+Schezwan Fried Rice (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu
+VEG FRIED RICE (full),separate_dish_needed,,,,,(full) is different dish — enter in dishes + dinein_menu

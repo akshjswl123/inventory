@@ -1,5 +1,7 @@
 'use strict';
 
+const { sqlRmScoopRecipeWire } = require('./rmScoopBillIn');
+
 const MAX_DEPTH = 25;
 const META_ITEMS = new Set(['totalingredientsqty', 'totalprocessedqty', 'dish_out']);
 
@@ -79,42 +81,58 @@ async function resolveDish(pool, dishcode, dishname) {
 
 async function loadScoop(pool, scoopName, itemId, itemName) {
     if (!scoopName) return null;
+    const wire = String(scoopName).trim();
+    const item = String(itemId || '').trim();
     const res = await pool.query(
         `
-        SELECT id, scoop_item_name, scoop_item_id, destination_unit, scoop_name,
-               factor, conversion_chain, qty_in_grams, qty_in_ml, qty_in_piece
-        FROM public.scoop_config sc
-        WHERE LOWER(TRIM(sc.scoop_name)) = LOWER(TRIM($1))
-          AND COALESCE(sc.unused, false) = false
-          AND sc.version = COALESCE(
-              (
-                  SELECT iv.version
-                  FROM public.item_versions iv
-                  WHERE iv.item_type = 'scoop_config'
-                    AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-                  LIMIT 1
-              ),
-              1
-          )
-          AND (
-                scoop_item_id IS NULL OR TRIM(scoop_item_id) = ''
-                OR TRIM(scoop_item_id) = TRIM($2::text)
-          )
-          AND (
-                scoop_item_name IS NULL OR TRIM(scoop_item_name) = ''
-                OR LOWER(TRIM(scoop_item_name)) = LOWER(TRIM($3::text))
-          )
-        ORDER BY
-            CASE WHEN TRIM(COALESCE(scoop_item_id, '')) = TRIM($2::text) THEN 0 ELSE 1 END,
-            CASE
-                WHEN LOWER(TRIM(COALESCE(scoop_item_name, ''))) = LOWER(TRIM($3::text)) THEN 0
-                ELSE 1
-            END,
-            id DESC
+        SELECT *
+        FROM (
+            SELECT
+                rms.scoop_id,
+                ${sqlRmScoopRecipeWire('rms', 'rmr', 'rss')} AS scoop_name,
+                LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+                rms.factor,
+                rms.qty_in_grams,
+                rms.qty_in_ml,
+                rms.qty_in_piece,
+                'raw_materials_scoop'::text AS scoop_source,
+                TRIM(rms.scoop_name) AS scoop_core,
+                1 AS match_rank
+            FROM public.raw_materials_reciepe rmr
+            INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmr.scoop_id
+            LEFT JOIN public.raw_material_selected_scoop rss
+                ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmr.pg_no)
+            LEFT JOIN public.raw_materials_destination_unit rdu
+                ON TRIM(rdu.pg_no) = TRIM(rms.scoop_item_id)
+            WHERE LOWER(TRIM(rms.status)) = 'active'
+              AND TRIM(rmr.pg_no) = TRIM($2)
+              AND LOWER(TRIM(${sqlRmScoopRecipeWire('rms', 'rmr', 'rss')})) = LOWER(TRIM($1))
+
+            UNION ALL
+
+            SELECT
+                w.scoop_id,
+                w.wire AS scoop_name,
+                w.destination_unit,
+                w.factor,
+                w.qty_in_grams,
+                w.qty_in_ml,
+                w.qty_in_piece,
+                w.scoop_source,
+                w.scoop_core,
+                CASE w.lookup_key WHEN 'reciepe' THEN 2 ELSE 3 END AS match_rank
+            FROM public.v_dishes_scoop_lookup_wires w
+            WHERE LOWER(TRIM(w.status)) = 'active'
+              AND w.lookup_key IN ('reciepe', 'out')
+              AND UPPER(TRIM(w.dish_code)) = UPPER(TRIM($2))
+              AND LOWER(TRIM(w.wire)) = LOWER(TRIM($1))
+        ) matched
+        ORDER BY match_rank, scoop_id DESC
         LIMIT 1
         `,
-        [scoopName, itemId || '', itemName || '']
+        [wire, item]
     );
+    void itemName;
     return res.rows[0] || null;
 }
 
@@ -188,7 +206,7 @@ async function classifyRecipeLine(pool, line, dishCode) {
         return {
             ok: false,
             itemName,
-            reason: `Scoop "${scoopName || '(blank)'}" not found`
+            reason: `Scoop "${scoopName || '(blank)'}" not found in raw_materials_scoop / dishes_scoop lookups.`
         };
     }
 

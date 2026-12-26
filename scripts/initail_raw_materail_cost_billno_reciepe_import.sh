@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Load data/ratePer.csv → initail_raw_materail_cost_billno_reciepe
+# TEMPORARY costing lookup (dish_cost_cases fallback). Not live raw_materials_cost.
 # Usage: ./scripts/initail_raw_materail_cost_billno_reciepe_import.sh [csv_path] [database]
 set -euo pipefail
 

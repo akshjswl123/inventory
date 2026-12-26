@@ -95,6 +95,7 @@
     #resultTable { border-collapse: collapse; width: 100%; margin: 0; font-size: 13px; min-width: 100%; }
     #resultTable th, #resultTable td { border: 1px solid #ddd; padding: 6px; }
     #resultTable th { background: #f0f0f0; text-align: left; position: sticky; top: 0; }
+    #resultTable a { color: var(--primary); }
     #resultMeta { font-size: 12px; color: #666; margin: 8px 0 0; }
     #resultError.is-err {
       display: block;
@@ -113,6 +114,7 @@
   <h1>analysis</h1>
   <p class="sub">
   Run saved analyses from <code>saved_sql_analyses</code>.
+  <a href="current_stock.html">Current stock</a> ·
   <a href="analysis_creator.html">Analysis creator</a> · <a href="index.html">Main app</a>
   </p>
 
@@ -125,6 +127,7 @@
   <div class="card">
     <div class="toolbar">
       <button type="button" class="plain" id="reloadBtn">Reload list</button>
+      <a href="current_stock.html"><button type="button" class="primary">Current stock</button></a>
       <span id="analysisMsg"></span>
     </div>
     <div id="analysisButtons"><p class="empty">Loading…</p></div>

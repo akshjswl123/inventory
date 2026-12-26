@@ -1,8 +1,12 @@
 -- =============================================================================
--- current_stock_by_pgno — view (baseline + movements AFTER baseline_date)
+-- current_stock_by_pgno — LEGACY view (scoop_config conversion)
 -- =============================================================================
+-- SUNSET LATER. Live Other-tab / API stock uses public.current_stock_by_pgno_v2
+-- (scripts/56_current_stock_by_pgno_v2.sql): raw_materials_scoop + in/out/inventory lookups.
+-- Keep this view until v2 is trusted; do not DROP.
+--
 -- Latest ACTIVE row per pgno from stock_baselines (if any).
--- Movements with dt > baseline_date only (same scoop_config conversion as before).
+-- Movements with dt > baseline_date only (scoop_config conversion).
 -- No baseline → all movements; baseline qty treated as 0 when absent.
 -- current_stock_* = baseline_qty + in_after − out_after
 --

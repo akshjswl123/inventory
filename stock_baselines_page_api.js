@@ -34,40 +34,30 @@ function mapDefaultScoopRow(row) {
     if (!row) return null;
     const pgno = String(row.pg_no).trim();
     const scoopName = row.scoop_name || '';
+    const packUnit = String(row.pack_unit || '').trim()
+        || (scoopName ? stockQtyDisplay.packUnitFromScoopName(scoopName) : '');
     return {
         pgno,
         destination_unit: row.destination_unit,
         scoop_name: scoopName || null,
-        scoopUsed: scoopName ? stockQtyDisplay.packUnitFromScoopName(scoopName) : '',
+        scoopUsed: packUnit,
         factor: row.factor != null ? Number(row.factor) : null
     };
 }
 
 /**
- * Default scoop for baseline entry (from raw_materials_default_scoop). Implementation may change.
- * @param {string} pgNo
- * @returns {Promise<{ pgno, destination_unit, scoop_name, scoopUsed, factor }|null>}
+ * Default scoop for baseline entry from raw_materials_inventory (_inventory wire).
  */
 async function getDefaultScoopForPgNo(pgNo) {
     const pg = String(pgNo || '').trim();
     if (!pg) return null;
-    const { rows } = await getPool().query(
-        `SELECT pg_no, destination_unit, scoop_name, factor
-         FROM public.raw_materials_default_scoop
-         WHERE TRIM(pg_no) = $1`,
-        [pg]
-    );
+    const { rows } = await getPool().query(stockQtyDisplay.INVENTORY_DEFAULT_SCOOP_SQL, [[pg]]);
     return mapDefaultScoopRow(rows[0]);
 }
 
 async function loadDefaultScoopsForPgList(pgList) {
     if (!pgList.length) return {};
-    const { rows } = await getPool().query(
-        `SELECT pg_no, destination_unit, scoop_name, factor
-         FROM public.raw_materials_default_scoop
-         WHERE TRIM(pg_no) = ANY($1::text[])`,
-        [pgList]
-    );
+    const { rows } = await getPool().query(stockQtyDisplay.INVENTORY_DEFAULT_SCOOP_SQL, [pgList]);
     const out = {};
     for (const row of rows) {
         const mapped = mapDefaultScoopRow(row);
@@ -82,13 +72,13 @@ SELECT TRIM(cs."pgNo") AS pgno,
        cs.current_stock_gm AS gm,
        cs.current_stock_ml AS ml,
        cs.current_stock_piece AS piece
-FROM public.current_stock_by_pgno cs
+FROM public.current_stock_by_pgno_v2 cs
 LEFT JOIN public.raw_materials_destination_unit rdu
   ON TRIM(rdu.pg_no) = TRIM(cs."pgNo")
 WHERE TRIM(cs."pgNo") = ANY($1::text[])
 `;
 
-/** System calculated stock (current_stock_by_pgno) → qty_at_override display fields. */
+/** System calculated stock (current_stock_by_pgno_v2) → qty_at_override display fields. */
 async function loadSystemStockViewForPgList(pgList) {
     if (!pgList.length) return {};
     const { rows } = await getPool().query(SYSTEM_STOCK_BY_PGNO_SQL, [pgList]);
@@ -242,7 +232,7 @@ SELECT
     rm.itemnames,
     COALESCE(
         NULLIF(LOWER(TRIM(rdu.destination_unit)), ''),
-        sco.fallback_dest,
+        NULLIF(LOWER(TRIM(cs.inventory_destination_unit)), ''),
         'gm'
     ) AS destination_unit,
     cs.current_stock_gm AS gm,
@@ -264,16 +254,7 @@ LEFT JOIN public.raw_materials_destination_unit rdu
     ON TRIM(rdu.pg_no) = TRIM(rm.pgno)
 LEFT JOIN public.raw_materials_storage rms
     ON TRIM(rms.pg_no) = TRIM(rm.pgno)
-LEFT JOIN LATERAL (
-    SELECT LOWER(TRIM(sc.destination_unit)) AS fallback_dest
-    FROM public.scoop_config sc
-    WHERE TRIM(sc.scoop_item_id) = TRIM(rm.pgno)
-      AND COALESCE(sc.unused, false) = false
-      AND LOWER(TRIM(sc.destination_unit)) IN ('gm', 'ml', 'piece')
-    ORDER BY sc.version DESC, sc.id DESC
-    LIMIT 1
-) sco ON true
-LEFT JOIN public.current_stock_by_pgno cs
+LEFT JOIN public.current_stock_by_pgno_v2 cs
     ON TRIM(cs."pgNo") = TRIM(rm.pgno)
 LEFT JOIN LATERAL (
     SELECT baseline_date

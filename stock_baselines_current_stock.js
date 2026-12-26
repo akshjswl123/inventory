@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Current-stock panel for stock_baselines.html (catalog + current_stock_by_pgno).
+ * Current-stock panel for stock_baselines.html (catalog + current_stock_by_pgno_v2).
  */
 const StockBaselineCurrentStock = (function () {
     let deps = {};
@@ -40,7 +40,7 @@ const StockBaselineCurrentStock = (function () {
         lastRows = rows || [];
         if (meta) {
             meta.textContent = lastRows.length
-                ? `${lastRows.length} item(s) — system stock from current_stock_by_pgno`
+                ? `${lastRows.length} item(s) — system stock from current_stock_by_pgno_v2`
                 : '';
         }
         if (!lastRows.length) {

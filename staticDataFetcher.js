@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
 
-  const CACHE_KEY = 'inventory_static_data_v3';
+  const CACHE_KEY = 'inventory_static_data_v11';
   const CACHE_TS_KEY = 'inventory_static_data_ts_v1';
   const DEFAULT_TTL_MS = 5 * 60 * 1000;
 

@@ -2,9 +2,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { loadScoop } = require('./recipeWalkShared');
 
 const MAX_DEPTH = 25;
 const COST_SQL_FILE = path.join(__dirname, 'scripts', 'useful_queries', 'dish_cost_cases.sql');
+const DISH_COST_LINES_SQL_FILE = path.join(__dirname, 'scripts', '53_dish_cost_lines.sql');
 const META_ITEMS = new Set(['totalingredientsqty', 'totalprocessedqty', 'dish_out']);
 
 function roundTo(value, places) {
@@ -171,47 +173,6 @@ async function loadRecipeRows(pool, dishCode) {
         [dishCode]
     );
     return rows.rows;
-}
-
-async function loadScoop(pool, scoopName, itemId, itemName) {
-    if (!scoopName) return null;
-    const res = await pool.query(
-        `
-        SELECT id, scoop_item_name, scoop_item_id, destination_unit, scoop_name,
-               factor, conversion_chain, qty_in_grams, qty_in_ml, qty_in_piece
-        FROM public.scoop_config sc
-        WHERE LOWER(TRIM(sc.scoop_name)) = LOWER(TRIM($1))
-          AND COALESCE(sc.unused, false) = false
-          AND sc.version = COALESCE(
-              (
-                  SELECT iv.version
-                  FROM public.item_versions iv
-                  WHERE iv.item_type = 'scoop_config'
-                    AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-                  LIMIT 1
-              ),
-              1
-          )
-          AND (
-                scoop_item_id IS NULL OR TRIM(scoop_item_id) = ''
-                OR TRIM(scoop_item_id) = TRIM($2::text)
-          )
-          AND (
-                scoop_item_name IS NULL OR TRIM(scoop_item_name) = ''
-                OR LOWER(TRIM(scoop_item_name)) = LOWER(TRIM($3::text))
-          )
-        ORDER BY
-            CASE WHEN TRIM(COALESCE(scoop_item_id, '')) = TRIM($2::text) THEN 0 ELSE 1 END,
-            CASE
-                WHEN LOWER(TRIM(COALESCE(scoop_item_name, ''))) = LOWER(TRIM($3::text)) THEN 0
-                ELSE 1
-            END,
-            id DESC
-        LIMIT 1
-        `,
-        [scoopName, itemId || '', itemName || '']
-    );
-    return res.rows[0] || null;
 }
 
 async function loadRawMaterial(pool, pgNo, itemName) {
@@ -399,7 +360,7 @@ async function priceDish(pool, dishCode, stack, depth, doneSoFar, visited, unpri
 
             const scoop = await loadScoop(pool, scoopName, itemId, itemName);
             if (!scoop) {
-                const reason = `Scoop "${scoopName || '(blank)'}" not found in scoop_config.`;
+                const reason = `Scoop "${scoopName || '(blank)'}" not found in raw_materials_scoop / dishes_scoop lookups.`;
                 recordUnpriced(unpricedItems, {
                     dishCode,
                     dishName,
@@ -650,6 +611,29 @@ async function validateAndQueryDishCost(pool, { dishcode, dishname, basedOnBilln
     const columns = queryRes.fields ? queryRes.fields.map(field => field.name) : [];
     const rows = queryRes.rows || [];
 
+    let linesVersion = null;
+    try {
+        const costSql = buildCostSql(queryFilter).trim().replace(/;\s*$/, '');
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+            await ensureDishCostLinesTable(client);
+            linesVersion = await allocateNextLinesVersion(client);
+            const versionText = String(linesVersion);
+            await client.query(buildLinesInsertSql(costSql, null), [versionText]);
+            await client.query('COMMIT');
+            note(doneSoFar, 'Saved dish_cost_lines',
+                `Wrote line costs for ${dish.dish_code} as dish_cost_version ${versionText}.`);
+        } catch (persistErr) {
+            await client.query('ROLLBACK');
+            throw persistErr;
+        } finally {
+            client.release();
+        }
+    } catch (persistErr) {
+        note(doneSoFar, 'dish_cost_lines save skipped', persistErr.message || String(persistErr));
+    }
+
     const sqlTotal = rows.find(row =>
         row.dish_code === priced.dishCode && row.row_kind === 'dish_total');
     const sqlDishCost = sqlTotal ? num(sqlTotal.dish_cost) : null;
@@ -694,7 +678,8 @@ async function validateAndQueryDishCost(pool, { dishcode, dishname, basedOnBilln
             columns,
             rows,
             rowCount: rows.length
-        }
+        },
+        dishCostLinesVersion: linesVersion
     };
 }
 
@@ -778,6 +763,70 @@ const STAGING_COST_VERSION_EXPR = `
         '1'
     )
 `;
+
+let dishCostLinesEnsured = false;
+
+async function ensureDishCostLinesTable(client) {
+    if (dishCostLinesEnsured) return;
+    const sql = fs.readFileSync(DISH_COST_LINES_SQL_FILE, 'utf8');
+    await client.query(sql);
+    dishCostLinesEnsured = true;
+}
+
+function buildLinesInsertSql(costSql, dishCodes) {
+    const filter = Array.isArray(dishCodes) && dishCodes.length > 0;
+    const outerWhere = filter
+        ? 'WHERE UPPER(TRIM(calc.dish_code)) = ANY($2::text[])'
+        : '';
+    return `
+        INSERT INTO public.dish_cost_lines (
+            row_kind, dish_code, dishname, dish_case, line_kind, itemname,
+            "pgNo_or_dishCode", receipescoop, qty, destination_unit, scoop_factor,
+            scoop_source, scoop_id, scoop_core,
+            rate, line_cost, is_usable_in_other_dish, out_scoop, qty_of_scoops,
+            out_unit, out_factor, dish_cost, cost_of_one_scoop,
+            rate_per_destination_unit, incomplete, cost_calculation,
+            billno, bill_dt,
+            dish_cost_version, recipe_version, cost_version
+        )
+        SELECT
+            calc.row_kind::text,
+            calc.dish_code::text,
+            calc.dishname::text,
+            calc.dish_case::text,
+            calc.line_kind::text,
+            calc.itemname::text,
+            calc."pgNo_or_dishCode"::text,
+            calc.receipescoop::text,
+            calc.qty::text,
+            calc.destination_unit::text,
+            calc.scoop_factor::text,
+            calc.scoop_source::text,
+            calc.scoop_id::text,
+            calc.scoop_core::text,
+            calc.rate::text,
+            calc.line_cost::text,
+            calc.is_usable_in_other_dish::text,
+            calc.out_scoop::text,
+            calc.qty_of_scoops::text,
+            calc.out_unit::text,
+            calc.out_factor::text,
+            calc.dish_cost::text,
+            calc.cost_of_one_scoop::text,
+            calc.rate_per_destination_unit::text,
+            calc.incomplete::text,
+            calc.cost_calculation::text,
+            calc.billno::text,
+            calc.bill_dt::text,
+            $1::text,
+            (${STAGING_RECIPE_VERSION_EXPR}),
+            (${STAGING_COST_VERSION_EXPR})
+        FROM (
+            ${costSql}
+        ) calc
+        ${outerWhere}
+    `;
+}
 
 function buildStagingInsertSql(costSql, dishCodes) {
     const filter = Array.isArray(dishCodes) && dishCodes.length > 0;
@@ -885,12 +934,14 @@ async function appendCostCalcToStaging(pool, {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
+        await ensureDishCostLinesTable(client);
         const codesToBump = filter || await distinctDishCodesFromCostSql(client, costSql);
         await bumpDishCostVersions(client, codesToBump);
         const nextVersion = await allocateNextStagingVersion(client);
         const versionText = String(nextVersion);
         const insertParams = filter ? [versionText, filter] : [versionText];
         const insertRes = await client.query(buildStagingInsertSql(costSql, filter), insertParams);
+        await client.query(buildLinesInsertSql(costSql, filter), insertParams);
         await client.query('COMMIT');
 
         const previewCodes = previewDishCodes || filter || codesToBump;
@@ -931,8 +982,24 @@ async function appendCostCalcToStaging(pool, {
 
 async function allocateNextStagingVersion(client) {
     const verRes = await client.query(`
+        SELECT GREATEST(
+            COALESCE((
+                SELECT MAX(NULLIF(TRIM(dish_cost_version), '')::integer)
+                FROM public.dish_cost_staging
+            ), 0),
+            COALESCE((
+                SELECT MAX(NULLIF(TRIM(dish_cost_version), '')::integer)
+                FROM public.dish_cost_lines
+            ), 0)
+        ) + 1 AS next_version
+    `);
+    return Number(verRes.rows[0].next_version);
+}
+
+async function allocateNextLinesVersion(client) {
+    const verRes = await client.query(`
         SELECT COALESCE(MAX(NULLIF(TRIM(dish_cost_version), '')::integer), 0) + 1 AS next_version
-        FROM public.dish_cost_staging
+        FROM public.dish_cost_lines
     `);
     return Number(verRes.rows[0].next_version);
 }
@@ -1109,11 +1176,44 @@ async function runDishCostDishToStaging(pool, dishcode) {
     return runDishCostCascadeToStaging(pool, dishcode);
 }
 
+async function listLatestDishCostLines(pool, { dishcode } = {}) {
+    const client = await pool.connect();
+    try {
+        await ensureDishCostLinesTable(client);
+        const code = dishcode ? normalizeDishCode(dishcode) : '';
+        const res = await client.query(
+            `
+            SELECT dcl.*
+            FROM public.dish_cost_lines dcl
+            WHERE (
+                    $1::text = ''
+                 OR UPPER(TRIM(dcl.dish_code)) = $1
+                )
+              AND NULLIF(TRIM(dcl.dish_cost_version), '')::integer = (
+                    SELECT MAX(NULLIF(TRIM(inner_l.dish_cost_version), '')::integer)
+                    FROM public.dish_cost_lines inner_l
+                    WHERE UPPER(TRIM(inner_l.dish_code)) = UPPER(TRIM(dcl.dish_code))
+              )
+            ORDER BY dcl.dishname, dcl.dish_code, dcl.row_kind DESC, dcl.itemname NULLS LAST, dcl.id
+            `,
+            [code]
+        );
+        return {
+            columns: res.fields ? res.fields.map((f) => f.name) : [],
+            rows: res.rows || [],
+            rowCount: res.rowCount
+        };
+    } finally {
+        client.release();
+    }
+}
+
 module.exports = {
     validateAndQueryDishCost,
     runDishCostAllToStaging,
     runDishCostRecalculateChangedToStaging,
     runDishCostDishToStaging,
     runDishCostCascadeToStaging,
-    findDishesAffectedByProcessedSave
+    findDishesAffectedByProcessedSave,
+    listLatestDishCostLines
 };

@@ -20,7 +20,7 @@ const KitchenProcessedBaselineCreate = (function () {
         if (!tbody) return;
         if (!rows.length) {
             tbody.innerHTML =
-                '<tr><td colspan="4" class="hint">No processed dishes in catalog (dishes where dish_code does not start with D).</td></tr>';
+                '<tr><td colspan="6" class="hint">No processed dishes in catalog (dishes where dish_code does not start with D).</td></tr>';
             return;
         }
         tbody.innerHTML = rows
@@ -45,6 +45,12 @@ const KitchenProcessedBaselineCreate = (function () {
                     '<td>' +
                     escapeHtml(r.destination_unit || 'gm') +
                     '</td>' +
+                    '<td>' +
+                    escapeHtml(r.inventory_scoop_wire || '') +
+                    '</td>' +
+                    '<td class="num">' +
+                    escapeHtml(r.dish_cost != null ? r.dish_cost : '') +
+                    '</td>' +
                     '</tr>'
                 );
             })
@@ -67,7 +73,7 @@ const KitchenProcessedBaselineCreate = (function () {
         if (create) create.style.display = 'block';
         const tbody = document.getElementById('createTbody');
         if (tbody) {
-            tbody.innerHTML = '<tr><td colspan="4" class="hint">Loading catalog…</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="hint">Loading catalog…</td></tr>';
         }
         try {
             const res = await fetch(deps.url(API + '/catalog'));
@@ -77,6 +83,8 @@ const KitchenProcessedBaselineCreate = (function () {
                 dish_code: r.dish_code,
                 dish_name: r.dish_name,
                 destination_unit: r.destination_unit || 'gm',
+                inventory_scoop_wire: r.inventory_scoop_wire || '',
+                dish_cost: r.dish_cost,
                 qty: ''
             }));
             if (!rows.length) {

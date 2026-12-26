@@ -126,7 +126,7 @@ const stockQtyDisplay = {
     },
 
     /**
-     * Build packaging meta list from scoop_config query rows.
+     * Build packaging meta list from inventory-lookup scoop rows.
      * Each row: { scoop_item_id|pgno, scoop_name, factor, destination_unit, unused? }
      * @param {object[]} scoopRows
      * @returns {Map<string, PackMeta[]>} pgno → metas (may include multiple dest)
@@ -138,12 +138,15 @@ const stockQtyDisplay = {
             const factor = Number(r.factor);
             if (!Number.isFinite(factor) || factor <= 1) continue;
             const scoopName = r.scoop_name || '';
-            if (!SCOOP_SUFFIX_RE.test(scoopName)) continue;
+            const pack_unit = String(
+                r.pack_unit || stockQtyDisplay.packUnitFromScoopName(scoopName) || scoopName
+            )
+                .trim()
+                .toLowerCase();
+            if (!pack_unit) continue;
             const pg = String(r.scoop_item_id ?? r.pgno ?? '')
                 .trim();
             if (!pg) continue;
-            const pack_unit = stockQtyDisplay.packUnitFromScoopName(scoopName);
-            if (!pack_unit) continue;
             const dest = String(r.destination_unit || '')
                 .trim()
                 .toLowerCase();
@@ -269,7 +272,7 @@ const stockQtyDisplay = {
     },
 
     /**
-     * pgno → unit → { factor, dest } (max factor per unit from scoop_config rows).
+     * pgno → unit → { factor, dest } (max factor per unit from inventory scoop rows).
      * @param {object[]} scoopRows
      * @returns {Map<string, Map<string, {factor:number, dest:string}>>}
      */
@@ -280,9 +283,12 @@ const stockQtyDisplay = {
             const factor = Number(r.factor);
             if (!Number.isFinite(factor) || factor <= 0) continue;
             const scoopName = r.scoop_name || '';
+            const packFromRow = String(r.pack_unit || '').trim().toLowerCase();
             const m = scoopName.match(SCOOP_SUFFIX_RE);
-            if (!m) continue;
-            const unit = stockQtyDisplay.normPurchaseUnit(m[1]);
+            const unit = stockQtyDisplay.normPurchaseUnit(
+                packFromRow || (m ? m[1] : scoopName)
+            );
+            if (!unit) continue;
             const pg = String(r.scoop_item_id ?? r.pgno ?? '').trim();
             if (!pg || !unit) continue;
             const dest = String(r.destination_unit || '')
@@ -487,28 +493,75 @@ stockQtyDisplay.catalogOrderByClause = function catalogOrderByClause(
     return `ORDER BY ${storageSort} NULLS LAST, ${pgSort}`;
 };
 
-/** SQL fragment for loading scoop rows into buildPackagingIndex (parameter: pgno text[]). */
+/** Inventory lookup (_inventory) for baseline packaging / unit factors (parameter: pgno text[]). */
 stockQtyDisplay.UNIT_FACTOR_SCOOP_SQL = `
-SELECT TRIM(scoop_item_id) AS scoop_item_id, scoop_name, factor::double precision AS factor,
-       destination_unit, COALESCE(unused, false) AS unused
-FROM public.scoop_config
-WHERE COALESCE(unused, false) = false
-  AND TRIM(scoop_item_id) = ANY($1::text[])
+SELECT
+    TRIM(rmi.pg_no) AS scoop_item_id,
+    TRIM(rms.scoop_name) AS scoop_name,
+    TRIM(rms.scoop_name) AS pack_unit,
+    CASE LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm')))
+        WHEN 'gm' THEN COALESCE(rms.qty_in_grams, rms.factor, 1)::double precision
+        WHEN 'ml' THEN COALESCE(rms.qty_in_ml, rms.factor, 1)::double precision
+        WHEN 'piece' THEN COALESCE(rms.qty_in_piece, rms.factor, 1)::double precision
+        ELSE COALESCE(rms.factor, 1)::double precision
+    END AS factor,
+    LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm'))) AS destination_unit,
+    (LOWER(TRIM(rms.status)) <> 'active') AS unused
+FROM public.raw_materials_inventory rmi
+INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmi.scoop_id
+LEFT JOIN public.raw_materials_destination_unit rdu
+    ON TRIM(rdu.pg_no) = TRIM(rmi.pg_no)
+WHERE LOWER(TRIM(rms.status)) = 'active'
+  AND TRIM(rmi.pg_no) = ANY($1::text[])
 `;
 
 stockQtyDisplay.PACKAGING_SCOOP_SQL = `
 SELECT
-    TRIM(scoop_item_id) AS scoop_item_id,
-    scoop_name,
-    factor::double precision AS factor,
-    destination_unit,
-    COALESCE(unused, false) AS unused
-FROM public.scoop_config
-WHERE COALESCE(unused, false) = false
-  AND factor > 1
-  AND scoop_name ~ '_(in|out|reciepe|inventory)$'
-  AND TRIM(scoop_item_id) = ANY($1::text[])
-ORDER BY TRIM(scoop_item_id), LOWER(TRIM(destination_unit)), factor DESC
+    TRIM(rmi.pg_no) AS scoop_item_id,
+    TRIM(rms.scoop_name) AS scoop_name,
+    TRIM(rms.scoop_name) AS pack_unit,
+    CASE LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm')))
+        WHEN 'gm' THEN COALESCE(rms.qty_in_grams, rms.factor, 1)::double precision
+        WHEN 'ml' THEN COALESCE(rms.qty_in_ml, rms.factor, 1)::double precision
+        WHEN 'piece' THEN COALESCE(rms.qty_in_piece, rms.factor, 1)::double precision
+        ELSE COALESCE(rms.factor, 1)::double precision
+    END AS factor,
+    LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm'))) AS destination_unit,
+    (LOWER(TRIM(rms.status)) <> 'active') AS unused
+FROM public.raw_materials_inventory rmi
+INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmi.scoop_id
+LEFT JOIN public.raw_materials_destination_unit rdu
+    ON TRIM(rdu.pg_no) = TRIM(rmi.pg_no)
+WHERE LOWER(TRIM(rms.status)) = 'active'
+  AND COALESCE(rms.factor, 0) > 1
+  AND TRIM(rmi.pg_no) = ANY($1::text[])
+ORDER BY TRIM(rmi.pg_no), LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm'))), rms.factor DESC
+`;
+
+/** Default baseline scoop: inventory lookup wire + core (parameter: pgno text[]). */
+stockQtyDisplay.INVENTORY_DEFAULT_SCOOP_SQL = `
+SELECT DISTINCT ON (TRIM(rmi.pg_no))
+    TRIM(rmi.pg_no) AS pg_no,
+    LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm'))) AS destination_unit,
+    LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+        || '_' || LOWER(TRIM(rms.scoop_name))
+        || COALESCE(NULLIF(LOWER(TRIM(rmi.suffix)), ''), '_inventory') AS scoop_name,
+    TRIM(rms.scoop_name) AS pack_unit,
+    CASE LOWER(TRIM(COALESCE(rdu.destination_unit, 'gm')))
+        WHEN 'gm' THEN COALESCE(rms.qty_in_grams, rms.factor, 1)
+        WHEN 'ml' THEN COALESCE(rms.qty_in_ml, rms.factor, 1)
+        WHEN 'piece' THEN COALESCE(rms.qty_in_piece, rms.factor, 1)
+        ELSE COALESCE(rms.factor, 1)
+    END AS factor
+FROM public.raw_materials_inventory rmi
+INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmi.scoop_id
+LEFT JOIN public.raw_material_selected_scoop rss
+    ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmi.pg_no)
+LEFT JOIN public.raw_materials_destination_unit rdu
+    ON TRIM(rdu.pg_no) = TRIM(rmi.pg_no)
+WHERE LOWER(TRIM(rms.status)) = 'active'
+  AND TRIM(rmi.pg_no) = ANY($1::text[])
+ORDER BY TRIM(rmi.pg_no), rms.version DESC, rms.scoop_id DESC
 `;
 
 if (typeof module !== 'undefined' && module.exports) {

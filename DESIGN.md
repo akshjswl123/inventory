@@ -46,6 +46,7 @@ Stock and cost **read** paths may still union legacy flat tables (`order_entries
 | 3 | **`dish_cost`:** populated **manually / deliberately** so staging experiments do not accidentally change official report cost. |
 | 4 | **Processed / semi-finished items:** live in **`dishes` only**; referenced from recipes via `"pgNo"` = child `dish_code`. |
 | 5 | **ER diagram:** logical keys only; **do not add FK constraints** for now. |
+| 6 | **Bill In / Out scoop pickers (v2):** wire prefix from `raw_material_selected_scoop`, not legacy per-core `scoop_item_name` on fetch. Full rules: [`RAW_MATERIALS_SCOOP_V2.md`](RAW_MATERIALS_SCOOP_V2.md). |
 
 ---
 
@@ -71,7 +72,11 @@ Stock and cost **read** paths may still union legacy flat tables (`order_entries
 
 ---
 
-## Section 2 — Units: `scoop_config`
+## Section 2 — Units: `scoop_config` and v2 scoops
+
+**Bill In / Inventory Out (when `raw_materials_scoop` exists)** use v2 lookups and **`raw_material_selected_scoop`** for wire names. Other-tab stock uses **`current_stock_by_pgno_v2`** (`_in` / `_out` / `_inventory`). Legacy `scoop_config` view `current_stock_by_pgno` is **sunset later**. **Contract:** [`RAW_MATERIALS_SCOOP_V2.md`](RAW_MATERIALS_SCOOP_V2.md).
+
+### Legacy: `scoop_config`
 
 Scoop rows define how a named scoop converts into a **destination unit** (`gm`, `ml`, or `piece`).
 
@@ -171,17 +176,22 @@ Legacy **`order_out`** — read-only union for stock if legacy data exists.
 
 ## Section 6 — Stock and baselines
 
-### `current_stock_by_pgno` (view)
+### `current_stock_by_pgno_v2` (live view)
 
-- Per **`pgNo`**: `current_stock_gm`, `current_stock_ml`, `current_stock_piece`, aggregated item names.
-- If an **ACTIVE** row exists in **`stock_baselines`** for that pgNo: start from verified quantities on **`baseline_date`**, then add/subtract movements **after** that date.
-- If no baseline: sum **all** ins and outs (via `scoop_config`).
+- Per **`pgNo`**: same qty columns as the legacy view, plus inventory scoop wire/factor.
+- ACTIVE **`stock_baselines`**: start from verified qty on **`baseline_date`**, then in/out **after** that date via **`raw_materials_in` / `_out`**.
+- Baseline packaging / default scoop: **`raw_materials_inventory`** (`_inventory`).
+- DDL: `scripts/56_current_stock_by_pgno_v2.sql`.
+
+### `current_stock_by_pgno` (legacy — sunset later)
+
+Same baseline + movement window, conversion via **`scoop_config`**. `scripts/32_current_stock_by_pgno.sql`. Do not DROP until v2 is trusted.
 
 ### `kitchen_stock_baselines`
 
-Separate physical-count workflow for restaurant/kitchen; **not** fed into `current_stock_by_pgno` today.
+Separate physical-count workflow for restaurant/kitchen; **not** fed into store current-stock views today.
 
-DDL/view: `scripts/32_current_stock_by_pgno.sql`, `scripts/38_stock_baselines.sql`.
+DDL: `scripts/38_stock_baselines.sql`, live qty `scripts/56_current_stock_by_pgno_v2.sql`.
 
 ---
 
@@ -320,7 +330,7 @@ flowchart LR
     end
     subgraph data [PostgreSQL]
         TBL[(Tables)]
-        VW[(Views e.g. current_stock_by_pgno)]
+        VW[(Views e.g. current_stock_by_pgno_v2)]
     end
     UI -->|HTTP /api| SRV
     SRV --> DBQ

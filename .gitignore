@@ -32,5 +32,10 @@ bin/
 ### Node ###
 node_modules/
 
+### Secrets (templates: .env.local.example / .env.neon.example) ###
+.env
+.env.local
+.env.neon
+
 ### Local data ###
 dumps/

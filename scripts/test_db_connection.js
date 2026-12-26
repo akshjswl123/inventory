@@ -7,7 +7,7 @@ const { Pool } = require('pg');
 const { createPoolConfig, dbEnv } = require('../pgPoolConfig');
 
 function loadDotEnv() {
-    const envPath = path.join(__dirname, '..', '.env');
+    const envPath = path.join(__dirname, '..', '.env1');
     if (!fs.existsSync(envPath)) return;
     for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
         const trimmed = line.trim();
@@ -30,7 +30,7 @@ async function main() {
     }
     const cfg = dbEnv();
     if (!cfg.password) {
-        console.error('PGPASSWORD (or MCP_READER_PASSWORD for mcp_reader) is not set in .env');
+        console.error('PGPASSWORD (or MCP_READER_PASSWORD for mcp_reader) is not set in .env1');
         process.exit(1);
     }
     const pool = new Pool(createPoolConfig());

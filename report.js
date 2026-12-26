@@ -177,11 +177,12 @@ function exportQueryCsv(namePrefix) {
 }
 
 const STOCK_SQL = `SELECT *
-FROM public.current_stock_by_pgno
+FROM public.current_stock_by_pgno_v2
 ORDER BY "pgNo";`;
 
 const QUERY_BROWSE_TABLES = [
     'categories',
+    'current_stock_by_pgno_v2',
     'current_stock_by_pgno',
     'dishes',
     'inventory_out',

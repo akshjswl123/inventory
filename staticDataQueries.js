@@ -1,7 +1,13 @@
 'use strict';
 
 const ALL_ITEMS = 'All';
-const { buildScoopDerivedCatalogs, buildScoopConfigByDishName } = require('./scoopStaticBuilders');
+const {
+    loadRmScoopBillInCatalog,
+    loadRmScoopBillOutCatalog,
+    loadRmScoopRecipeCatalog,
+    loadRmScoopInventoryCatalog
+} = require('./rmScoopBillIn');
+const { loadDishScoopConfigByDishNameMap } = require('./dishScoop');
 
 const SQL = {
     vendors: `
@@ -29,25 +35,6 @@ const SQL = {
         SELECT id, dish_name, dish_code
         FROM dishes
         ORDER BY dish_name
-    `,
-    scoopNames: `
-        SELECT scoop_name
-        FROM (
-            SELECT DISTINCT ON (LOWER(TRIM(scoop_name)))
-                   scoop_name
-            FROM scoop_config
-            WHERE scoop_name IS NOT NULL AND TRIM(scoop_name) <> ''
-            ORDER BY LOWER(TRIM(scoop_name)), version DESC, id DESC
-        ) latest
-        ORDER BY scoop_name
-    `,
-    scoopRows: `
-        SELECT DISTINCT ON (LOWER(TRIM(scoop_name)))
-               scoop_item_name, scoop_item_id, destination_unit, scoop_name, factor,
-               conversion_chain, qty_in_grams, qty_in_ml, qty_in_piece, unused
-        FROM scoop_config
-        WHERE scoop_name IS NOT NULL AND TRIM(scoop_name) <> ''
-        ORDER BY LOWER(TRIM(scoop_name)), version DESC, id DESC
     `,
     vendorItems: `
         SELECT v.vendor_name, rm.itemname AS item_name, rm."pgNo" AS pg_no
@@ -121,7 +108,6 @@ async function fetchStaticDataBundle(pool) {
         categoriesRes,
         rawMaterialsRes,
         dishesRes,
-        scoopRowsRes,
         vendorItemsRes,
         categoryItemsRes,
         usableProcessedRes
@@ -130,7 +116,6 @@ async function fetchStaticDataBundle(pool) {
         pool.query(SQL.categories),
         pool.query(SQL.rawMaterials),
         pool.query(SQL.dishes),
-        pool.query(SQL.scoopRows),
         pool.query(SQL.vendorItems),
         pool.query(SQL.categoryItems),
         pool.query(SQL.usableProcessedDishes)
@@ -150,9 +135,24 @@ async function fetchStaticDataBundle(pool) {
             dishCode: r.dish_code || ''
         }));
     const dishNames = dishCatalog.map(r => r.dishName);
-    const scoopRows = scoopRowsRes.rows;
-    const scoopDerived = buildScoopDerivedCatalogs(scoopRows, dishNames, dishCatalog);
-    const SCOOP_CONFIG_BY_DISH_NAME = buildScoopConfigByDishName(scoopDerived.SCOOP_CONFIG, dishCatalog);
+    const [
+        billInScoops,
+        billOutScoops,
+        recipeScoops,
+        SCOOP_INVENTORY_CATALOG,
+        dishV2
+    ] = await Promise.all([
+        loadRmScoopBillInCatalog(pool),
+        loadRmScoopBillOutCatalog(pool),
+        loadRmScoopRecipeCatalog(pool),
+        loadRmScoopInventoryCatalog(pool),
+        loadDishScoopConfigByDishNameMap(pool, dishCatalog)
+    ]);
+    const SCOOP_IN_CATALOG = billInScoops.catalog || [];
+    const SCOOP_OUT_CATALOG = billOutScoops.catalog || [];
+    const RECIPE_SCOOP_CATALOG = recipeScoops.catalog || [];
+    const SCOOP_CONFIG_BY_DISH_NAME = (dishV2 && dishV2.map) ? dishV2.map : {};
+    const DISH_OUT_SCOOP_CATALOG = (dishV2 && dishV2.dishOutCatalog) ? dishV2.dishOutCatalog : [];
     const USABLE_PROCESSED_DISH_CATALOG = (usableProcessedRes.rows || []).map(r => ({
         dishName: r.dish_name || '',
         dishCode: r.dish_code || '',
@@ -172,12 +172,12 @@ async function fetchStaticDataBundle(pool) {
             recipeItemName: r.itemname,
             pgNo: r.pgNo
         })),
-        SCOOP_CONFIG: scoopDerived.SCOOP_CONFIG,
-        SCOOP_IN_CATALOG: scoopDerived.SCOOP_IN_CATALOG,
-        SCOOP_OUT_CATALOG: scoopDerived.SCOOP_OUT_CATALOG,
-        RECIPE_SCOOP_CATALOG: scoopDerived.RECIPE_SCOOP_CATALOG,
-        DISH_OUT_SCOOP_CATALOG: scoopDerived.DISH_OUT_SCOOP_CATALOG,
-        SCOOP_INVENTORY_CATALOG: scoopDerived.SCOOP_INVENTORY_CATALOG,
+        SCOOP_CONFIG: [],
+        SCOOP_IN_CATALOG,
+        SCOOP_OUT_CATALOG,
+        RECIPE_SCOOP_CATALOG,
+        DISH_OUT_SCOOP_CATALOG,
+        SCOOP_INVENTORY_CATALOG,
         SCOOP_CONFIG_BY_DISH_NAME,
         USABLE_PROCESSED_DISH_CATALOG,
         VENDOR_ITEMS: buildVendorItems(vendorItemsRes.rows, itemNames),

@@ -14,14 +14,16 @@
 -- Rates: latest stored public.raw_materials_cost row per "pgNo"
 --   (same table as RAW_MATERIALS_COST_SELECT_BASEVERSION.SQL query A).
 --   Set based_on_billno (for example 'recipe') to pin one bill.
+-- TEMPORARY recipe dest-rate fill: params.use_recipe_rmc_fallback (default true).
+--   To disable: set that flag false. To remove: delete the marked CTE block
+--   and rename rm_cost_live → rm_cost. Does not write raw_materials_cost.
 --
--- Scoop size ("factor" in the worked examples) is the destination quantity
--- on scoop_config, not the factor column when they differ:
---   gm    -> COALESCE(qty_in_grams, factor, 1)     kg scoop: 1000
+-- Scoop size is destination qty on raw_materials_scoop / dishes_scoop
+-- (lookups raw_materials_reciepe, dishes_reciepe, dishes_out), not scoop_config:
+--   gm    -> COALESCE(qty_in_grams, factor, 1)
 --   ml    -> COALESCE(qty_in_ml, factor, 1)
 --   piece -> COALESCE(qty_in_piece, factor, 1)
--- sugar_gm_reciepe is 1 either way. AATA PROCESSED_kg_reciepe uses 1000
--- from qty_in_grams (conversion_chain kg:1000:gm).
+-- Dest unit: raw_materials_destination_unit / dishes_default_scoop_destination_unit.
 --
 -- CASE 1 — raw materials only, not used by other dishes
 --   line_cost = rateper(gm|ml|piece) * scoop_factor * qty
@@ -49,16 +51,24 @@ params AS (
     SELECT
         NULL::text AS dishcode,          -- e.g. 'P8'
         NULL::text AS dishname,          -- e.g. 'PROCESSED GULAB JAMUN'
-        NULL::text AS based_on_billno     -- e.g. 'recipe'; NULL = latest row per pgNo
+        NULL::text AS based_on_billno,    -- e.g. 'recipe'; NULL = latest row per pgNo
+        true AS use_recipe_rmc_fallback   -- TEMPORARY; false = live RMC only
 ),
 
-rm_cost AS (
+rm_cost_live AS (
     SELECT DISTINCT ON (TRIM(r."pgNo"))
         TRIM(r."pgNo") AS pgno,
         r.ratepergram,
         r.rateperml,
         r.rateperpiece,
-        r.based_on_billno
+        r.based_on_billno,
+        (
+            SELECT o.dt::text
+            FROM public.orders o
+            WHERE TRIM(o.billno) = TRIM(r.based_on_billno)
+            ORDER BY o.dt DESC NULLS LAST, o.id DESC
+            LIMIT 1
+        ) AS bill_dt
     FROM public.raw_materials_cost r
     CROSS JOIN params p
     WHERE (
@@ -78,6 +88,95 @@ rm_cost AS (
       )
     ORDER BY TRIM(r."pgNo"), r.last_updated_at DESC NULLS LAST, r.id DESC
 ),
+
+-- >>> TEMPORARY recipe RMC fallback (delete this block; rename rm_cost_live → rm_cost)
+rm_cost_recipe AS (
+    SELECT DISTINCT ON (UPPER(TRIM(r."pgNo")))
+        TRIM(r."pgNo") AS pgno,
+        NULLIF(r.rateperkg, 0) AS rateperkg,
+        NULLIF(r.rateperlitre, 0) AS rateperlitre,
+        NULLIF(r.rateperpiece, 0) AS rateperpiece,
+        COALESCE(NULLIF(TRIM(r.based_on_billno), ''), 'recipe') AS based_on_billno
+    FROM public.initail_raw_materail_cost_billno_reciepe r
+    LEFT JOIN public.raw_materials_destination_unit d
+        ON TRIM(d.pg_no) = TRIM(r."pgNo")
+    ORDER BY
+        UPPER(TRIM(r."pgNo")),
+        CASE LOWER(TRIM(COALESCE(d.destination_unit, 'gm')))
+            WHEN 'gm' THEN CASE WHEN NULLIF(r.rateperkg, 0) IS NOT NULL THEN 0 ELSE 1 END
+            WHEN 'ml' THEN CASE WHEN NULLIF(r.rateperlitre, 0) IS NOT NULL THEN 0 ELSE 1 END
+            WHEN 'piece' THEN CASE WHEN NULLIF(r.rateperpiece, 0) IS NOT NULL THEN 0 ELSE 1 END
+            ELSE 1
+        END,
+        r.source_row_id DESC
+),
+
+rm_cost AS (
+    SELECT
+        l.pgno,
+        l.ratepergram,
+        l.rateperml,
+        l.rateperpiece,
+        l.based_on_billno,
+        l.bill_dt
+    FROM rm_cost_live l
+    CROSS JOIN params p
+    WHERE NOT p.use_recipe_rmc_fallback
+
+    UNION ALL
+
+    SELECT
+        COALESCE(l.pgno, rec.pgno) AS pgno,
+        CASE
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'gm'
+                THEN COALESCE(l.ratepergram, rec.rateperkg / 1000.0)
+            ELSE l.ratepergram
+        END AS ratepergram,
+        CASE
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'ml'
+                THEN COALESCE(l.rateperml, rec.rateperlitre / 1000.0)
+            ELSE l.rateperml
+        END AS rateperml,
+        CASE
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'piece'
+                THEN COALESCE(l.rateperpiece, rec.rateperpiece)
+            ELSE l.rateperpiece
+        END AS rateperpiece,
+        CASE
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'gm'
+             AND l.ratepergram IS NOT NULL THEN l.based_on_billno
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'ml'
+             AND l.rateperml IS NOT NULL THEN l.based_on_billno
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'piece'
+             AND l.rateperpiece IS NOT NULL THEN l.based_on_billno
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'gm'
+             AND rec.rateperkg IS NOT NULL THEN rec.based_on_billno
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'ml'
+             AND rec.rateperlitre IS NOT NULL THEN rec.based_on_billno
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'piece'
+             AND rec.rateperpiece IS NOT NULL THEN rec.based_on_billno
+            ELSE l.based_on_billno
+        END AS based_on_billno,
+        CASE
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'gm'
+             AND l.ratepergram IS NOT NULL THEN l.bill_dt
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'ml'
+             AND l.rateperml IS NOT NULL THEN l.bill_dt
+            WHEN LOWER(TRIM(COALESCE(d.destination_unit, 'gm'))) = 'piece'
+             AND l.rateperpiece IS NOT NULL THEN l.bill_dt
+            ELSE NULL
+        END AS bill_dt
+    FROM rm_cost_live l
+    FULL OUTER JOIN rm_cost_recipe rec
+        ON UPPER(TRIM(rec.pgno)) = UPPER(TRIM(l.pgno))
+    LEFT JOIN public.raw_materials_destination_unit d
+        ON TRIM(d.pg_no) = COALESCE(l.pgno, rec.pgno)
+    CROSS JOIN params p
+    WHERE p.use_recipe_rmc_fallback
+),
+-- <<< TEMPORARY recipe RMC fallback
+
+
 
 recipe_current_version AS (
     SELECT
@@ -145,54 +244,92 @@ dish_out AS (
     FROM dish_out_row d
 ),
 
+rm_reciepe_wire AS (
+    SELECT DISTINCT ON (
+        TRIM(rmr.pg_no),
+        LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+            || '_' || LOWER(TRIM(rms.scoop_name))
+            || COALESCE(NULLIF(LOWER(TRIM(rmr.suffix)), ''), '_reciepe')
+    )
+        TRIM(rmr.pg_no) AS item_id,
+        rms.scoop_id,
+        TRIM(rms.scoop_name) AS scoop_core,
+        'raw_materials_scoop'::text AS scoop_source,
+        LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+            || '_' || LOWER(TRIM(rms.scoop_name))
+            || COALESCE(NULLIF(LOWER(TRIM(rmr.suffix)), ''), '_reciepe') AS wire,
+        LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+        CASE LOWER(TRIM(rdu.destination_unit))
+            WHEN 'gm' THEN COALESCE(rms.qty_in_grams, rms.factor, 1::numeric)
+            WHEN 'ml' THEN COALESCE(rms.qty_in_ml, rms.factor, 1::numeric)
+            WHEN 'piece' THEN COALESCE(rms.qty_in_piece, rms.factor, 1::numeric)
+            ELSE COALESCE(rms.factor, 1::numeric)
+        END AS scoop_factor
+    FROM public.raw_materials_reciepe rmr
+    INNER JOIN public.raw_materials_scoop rms ON rms.scoop_id = rmr.scoop_id
+    LEFT JOIN public.raw_material_selected_scoop rss
+        ON TRIM(rss.pg_no_or_dishcode) = TRIM(rmr.pg_no)
+    LEFT JOIN public.raw_materials_destination_unit rdu
+        ON TRIM(rdu.pg_no) = TRIM(rms.scoop_item_id)
+    WHERE LOWER(TRIM(rms.status)) = 'active'
+      AND rms.scoop_name IS NOT NULL
+      AND TRIM(rms.scoop_name) <> ''
+    ORDER BY
+        TRIM(rmr.pg_no),
+        LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+            || '_' || LOWER(TRIM(rms.scoop_name))
+            || COALESCE(NULLIF(LOWER(TRIM(rmr.suffix)), ''), '_reciepe'),
+        rms.version DESC,
+        rms.scoop_id DESC
+),
+
+dish_reciepe_wire AS (
+    SELECT DISTINCT ON (UPPER(TRIM(w.dish_code)), LOWER(TRIM(w.wire)))
+        UPPER(TRIM(w.dish_code)) AS dish_code,
+        w.scoop_id,
+        w.scoop_core,
+        w.scoop_source,
+        w.wire,
+        w.destination_unit,
+        w.scoop_factor
+    FROM public.v_dishes_scoop_lookup_wires w
+    WHERE w.lookup_key = 'reciepe'
+      AND LOWER(TRIM(w.status)) = 'active'
+      AND NULLIF(TRIM(w.wire), '') IS NOT NULL
+    ORDER BY UPPER(TRIM(w.dish_code)), LOWER(TRIM(w.wire)), w.version DESC, w.scoop_id DESC
+),
+
+dish_out_wire AS (
+    SELECT DISTINCT ON (UPPER(TRIM(w.dish_code)), LOWER(TRIM(w.wire)))
+        UPPER(TRIM(w.dish_code)) AS dish_code,
+        w.scoop_id,
+        w.scoop_core,
+        w.scoop_source,
+        w.wire,
+        w.destination_unit,
+        w.scoop_factor
+    FROM public.v_dishes_scoop_lookup_wires w
+    WHERE w.lookup_key = 'out'
+      AND LOWER(TRIM(w.status)) = 'active'
+      AND NULLIF(TRIM(w.wire), '') IS NOT NULL
+    ORDER BY UPPER(TRIM(w.dish_code)), LOWER(TRIM(w.wire)), w.version DESC, w.scoop_id DESC
+),
+
 dish_out_scoop AS (
     SELECT
         d.*,
-        LOWER(TRIM(sc.destination_unit)) AS out_unit,
-        CASE LOWER(TRIM(sc.destination_unit))
-            WHEN 'gm' THEN COALESCE(sc.qty_in_grams, sc.factor, 1::numeric)
-            WHEN 'ml' THEN COALESCE(sc.qty_in_ml, sc.factor, 1::numeric)
-            WHEN 'piece' THEN COALESCE(sc.qty_in_piece, sc.factor, 1::numeric)
-            ELSE COALESCE(sc.factor, 1::numeric)
-        END AS out_factor
+        COALESCE(sc.destination_unit, scr.destination_unit) AS out_unit,
+        COALESCE(sc.scoop_factor, scr.scoop_factor) AS out_factor,
+        COALESCE(sc.scoop_source, scr.scoop_source) AS scoop_source,
+        COALESCE(sc.scoop_id, scr.scoop_id) AS scoop_id,
+        COALESCE(sc.scoop_core, scr.scoop_core) AS scoop_core
     FROM dish_out d
-    LEFT JOIN LATERAL (
-        SELECT sc.*
-        FROM public.scoop_config sc
-        WHERE LOWER(TRIM(sc.scoop_name)) = LOWER(TRIM(d.out_scoop))
-          AND COALESCE(sc.unused, false) = false
-          AND sc.version = COALESCE(
-              (
-                  SELECT iv.version
-                  FROM public.item_versions iv
-                  WHERE iv.item_type = 'scoop_config'
-                    AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-                  LIMIT 1
-              ),
-              1
-          )
-          AND (
-                sc.scoop_item_id IS NULL
-             OR TRIM(sc.scoop_item_id) = ''
-             OR UPPER(TRIM(sc.scoop_item_id)) = d.dish_code
-          )
-          AND (
-                sc.scoop_item_name IS NULL
-             OR TRIM(sc.scoop_item_name) = ''
-             OR LOWER(TRIM(sc.scoop_item_name)) = LOWER(TRIM(d.dishname))
-          )
-        ORDER BY
-            CASE
-                WHEN UPPER(TRIM(COALESCE(sc.scoop_item_id, ''))) = d.dish_code THEN 0
-                ELSE 1
-            END,
-            CASE
-                WHEN LOWER(TRIM(COALESCE(sc.scoop_item_name, ''))) = LOWER(TRIM(d.dishname)) THEN 0
-                ELSE 1
-            END,
-            sc.id DESC
-        LIMIT 1
-    ) sc ON true
+    LEFT JOIN dish_out_wire sc
+        ON sc.dish_code = d.dish_code
+       AND LOWER(TRIM(sc.wire)) = LOWER(TRIM(d.out_scoop))
+    LEFT JOIN dish_reciepe_wire scr
+        ON scr.dish_code = d.dish_code
+       AND LOWER(TRIM(scr.wire)) = LOWER(TRIM(d.out_scoop))
 ),
 
 ingredient_lines AS (
@@ -230,51 +367,21 @@ ingredient_lines AS (
 line_scoop AS (
     SELECT
         il.*,
-        LOWER(TRIM(sc.destination_unit)) AS destination_unit,
-        CASE LOWER(TRIM(sc.destination_unit))
-            WHEN 'gm' THEN COALESCE(sc.qty_in_grams, sc.factor, 1::numeric)
-            WHEN 'ml' THEN COALESCE(sc.qty_in_ml, sc.factor, 1::numeric)
-            WHEN 'piece' THEN COALESCE(sc.qty_in_piece, sc.factor, 1::numeric)
-            ELSE COALESCE(sc.factor, 1::numeric)
-        END AS scoop_factor
+        COALESCE(rmw.destination_unit, drw.destination_unit, dow.destination_unit) AS destination_unit,
+        COALESCE(rmw.scoop_factor, drw.scoop_factor, dow.scoop_factor) AS scoop_factor,
+        COALESCE(rmw.scoop_source, drw.scoop_source, dow.scoop_source) AS scoop_source,
+        COALESCE(rmw.scoop_id, drw.scoop_id, dow.scoop_id) AS scoop_id,
+        COALESCE(rmw.scoop_core, drw.scoop_core, dow.scoop_core) AS scoop_core
     FROM ingredient_lines il
-    LEFT JOIN LATERAL (
-        SELECT sc.*
-        FROM public.scoop_config sc
-        WHERE LOWER(TRIM(sc.scoop_name)) = LOWER(TRIM(il.recipe_scoop))
-          AND COALESCE(sc.unused, false) = false
-          AND sc.version = COALESCE(
-              (
-                  SELECT iv.version
-                  FROM public.item_versions iv
-                  WHERE iv.item_type = 'scoop_config'
-                    AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-                  LIMIT 1
-              ),
-              1
-          )
-          AND (
-                sc.scoop_item_id IS NULL
-             OR TRIM(sc.scoop_item_id) = ''
-             OR TRIM(sc.scoop_item_id) = il.item_id
-          )
-          AND (
-                sc.scoop_item_name IS NULL
-             OR TRIM(sc.scoop_item_name) = ''
-             OR LOWER(TRIM(sc.scoop_item_name)) = LOWER(TRIM(il.itemname))
-          )
-        ORDER BY
-            CASE
-                WHEN TRIM(COALESCE(sc.scoop_item_id, '')) = il.item_id THEN 0
-                ELSE 1
-            END,
-            CASE
-                WHEN LOWER(TRIM(COALESCE(sc.scoop_item_name, ''))) = LOWER(TRIM(il.itemname)) THEN 0
-                ELSE 1
-            END,
-            sc.id DESC
-        LIMIT 1
-    ) sc ON true
+    LEFT JOIN rm_reciepe_wire rmw
+        ON TRIM(rmw.item_id) = il.item_id
+       AND LOWER(TRIM(rmw.wire)) = LOWER(TRIM(il.recipe_scoop))
+    LEFT JOIN dish_reciepe_wire drw
+        ON drw.dish_code = UPPER(TRIM(il.item_id))
+       AND LOWER(TRIM(drw.wire)) = LOWER(TRIM(il.recipe_scoop))
+    LEFT JOIN dish_out_wire dow
+        ON dow.dish_code = UPPER(TRIM(il.item_id))
+       AND LOWER(TRIM(dow.wire)) = LOWER(TRIM(il.recipe_scoop))
 ),
 
 line_classified AS (
@@ -305,6 +412,9 @@ line_ready AS (
         lc.qty,
         lc.destination_unit,
         lc.scoop_factor,
+        lc.scoop_source,
+        lc.scoop_id,
+        lc.scoop_core,
         CASE
             WHEN lc.code_is_dish
              AND lc.dish_code = UPPER(TRIM(lc.item_id))
@@ -330,6 +440,7 @@ line_ready AS (
             ELSE NULL
         END AS raw_rate,
         rmc.based_on_billno AS raw_billno,
+        rmc.bill_dt AS raw_bill_dt,
         CASE
             WHEN lc.is_raw_catalog
              AND NOT (
@@ -610,6 +721,9 @@ SELECT
     lr.qty,
     lr.destination_unit,
     lr.scoop_factor,
+    lr.scoop_source,
+    lr.scoop_id::text AS scoop_id,
+    lr.scoop_core,
     CASE
         WHEN lr.line_kind = 'raw' THEN lr.raw_rate
         WHEN lr.line_kind = 'processed' THEN lr.child_rate
@@ -633,6 +747,8 @@ SELECT
     END AS cost_of_one_scoop,
     (fs.state -> lr.dish_code ->> 'rate')::numeric AS rate_per_destination_unit,
     COALESCE((fs.state -> lr.dish_code ->> 'incomplete')::boolean, false) AS incomplete,
+    lr.raw_billno AS billno,
+    lr.raw_bill_dt AS bill_dt,
     CASE
         WHEN lr.line_kind = 'raw' AND lr.line_cost IS NOT NULL THEN
             'rateper' || lr.destination_unit || ' '
@@ -707,6 +823,9 @@ SELECT
     o.qty_of_scoops AS qty,
     o.out_unit AS destination_unit,
     o.out_factor AS scoop_factor,
+    o.scoop_source,
+    o.scoop_id::text AS scoop_id,
+    o.scoop_core,
     (fs.state -> h.dish_code ->> 'rate')::numeric AS rate,
     (fs.state -> h.dish_code ->> 'dish_cost')::numeric AS line_cost,
     o.is_usable_in_other_dish,
@@ -726,6 +845,8 @@ SELECT
     END AS cost_of_one_scoop,
     (fs.state -> h.dish_code ->> 'rate')::numeric AS rate_per_destination_unit,
     COALESCE((fs.state -> h.dish_code ->> 'incomplete')::boolean, (fs.state -> h.dish_code ->> 'dish_cost') IS NULL) AS incomplete,
+    NULL::text AS billno,
+    NULL::text AS bill_dt,
     CASE
         WHEN (fs.state -> h.dish_code ->> 'dish_cost') IS NULL THEN
             COALESCE(

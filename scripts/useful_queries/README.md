@@ -18,16 +18,25 @@ Unique key: **`("pgNo", based_on_billno)`** — one cost snapshot per item per b
 
 ## Current stock (by pgNo)
 
-View **`public.current_stock_by_pgno`**: sums all **in** minus all **out** per **`pgNo`**, using **`scoop_config`** (same base-qty idea as `07_raw_materials_cost.sql`) into **`current_stock_gm`**, **`current_stock_ml`**, **`current_stock_piece`**. Column **`itemnames`** is comma-separated catalog names on that pgNo (`raw_materials`; falls back to names seen in movements).
+Live view **`public.current_stock_by_pgno_v2`**: in − out per **`pgNo`** via **`raw_materials_scoop`** + `_in`/`_out` lookups; baseline scoop from **`_inventory`**. Legacy **`current_stock_by_pgno`** (`scoop_config`) is sunset later.
 
 | File | Purpose |
 |------|---------|
-| [`../32_current_stock_by_pgno.sql`](../32_current_stock_by_pgno.sql) | **CREATE VIEW** on existing DB |
-| [`current_stock_by_pgno.sql`](current_stock_by_pgno.sql) | **SELECT** preview |
+| [`../56_current_stock_by_pgno_v2.sql`](../56_current_stock_by_pgno_v2.sql) | **CREATE VIEW** v2 (do not drop legacy) |
+| [`../32_current_stock_by_pgno.sql`](../32_current_stock_by_pgno.sql) | Legacy **CREATE VIEW** (`scoop_config`) |
+| [`current_stock_by_pgno.sql`](current_stock_by_pgno.sql) | **SELECT** preview (v2) |
+| [`current_stock_v2_vs_legacy.sql`](current_stock_v2_vs_legacy.sql) | Qty diff vs legacy view (expect 0 rows) |
+| [`current_stock_with_cost.sql`](current_stock_with_cost.sql) | Store qty × RMC/initail (`current_stock.html`); ORDER BY line_value desc, pgNo natural |
+| [`kitchen_stock_with_cost.sql`](kitchen_stock_with_cost.sql) | ACTIVE kitchen_stock_baselines qty × same rates (`current_stock.html` kitchen section) |
+| [`current_stock_pg_ledger.sql`](current_stock_pg_ledger.sql) | One pgNo date-wise store baseline / in / out ledger (`current_stock.html` details) |
+| [`stock_baselines_inventory_scoops.sql`](stock_baselines_inventory_scoops.sql) | Inventory scoop per pgNo + gaps |
+| [`baseline_stock_value.sql`](baseline_stock_value.sql) | Store baseline qty × RMC else initail for a date (`params.baseline_date`; NULL = latest ACTIVE). Analysis: store_baseline_with_cost_active |
+| [`kitchen_baseline_stock_value.sql`](kitchen_baseline_stock_value.sql) | Kitchen baseline qty × same rates for a date. Analysis: kitchen_baseline_with_cost |
+| [`closing_stock_value_as_of.sql`](closing_stock_value_as_of.sql) | Closing qty/value (v2 conversion) |
 
-Inventory In / Out **Current Stock** column and Query tab **Current Stock** use this view (`report.js`).
+Inventory In / Out **Current Stock** and Query tab **Current Stock** use v2 (`report.js`).
 
-**API:** `GET /api/current-stock/by-pgno` optional `&pgNo=1` — reads view `current_stock_by_pgno` (baseline + movements). Apply [`../38_stock_baselines.sql`](../38_stock_baselines.sql) before the view. Drop old function: [`../33_current_stock_by_pgno_as_of.sql`](../33_current_stock_by_pgno_as_of.sql).
+**API:** `GET /api/current-stock/by-pgno` optional `&pgNo=1` — reads `current_stock_by_pgno_v2`. Apply [`../38_stock_baselines.sql`](../38_stock_baselines.sql) then [`../56_current_stock_by_pgno_v2.sql`](../56_current_stock_by_pgno_v2.sql).
 
 ---
 

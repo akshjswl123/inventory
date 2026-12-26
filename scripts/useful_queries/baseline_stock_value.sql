@@ -1,79 +1,137 @@
--- 30-Nov (or any) physical baseline stock VALUE at latest raw_materials_cost.
--- NOT bill movements after that date — only verified qty on stock_baselines row.
---
--- pgAdmin: edit one line in params, run all. Sum column baseline_value for grand total.
--- POC: 115 ACTIVE rows on 2026-11-30 in stock_baselines.
+-- Store baseline VALUE for a date (or latest ACTIVE if baseline_date is NULL).
+-- Qty: stock_baselines gm/ml/piece. Rate: RMC dest rate else initail (kg/1000, litre/1000, piece).
+-- Edit params: SELECT DATE '2026-12-14'  or  NULL::date
+-- Saved analysis: store_baseline_with_cost_active
 
 WITH params AS (
-    SELECT '2026-11-30'::date AS baseline_date   -- <<< YYYY-MM-DD
+    SELECT DATE '2026-12-14' AS baseline_date
 ),
-baseline AS (
+latest_rmc AS (
+    SELECT DISTINCT ON (UPPER(TRIM(r."pgNo")))
+        TRIM(r."pgNo") AS pgno,
+        r.ratepergram,
+        r.rateperml,
+        r.rateperpiece,
+        r.based_on_billno
+    FROM public.raw_materials_cost r
+    WHERE r.version = COALESCE(
+        (
+            SELECT iv.version
+            FROM public.item_versions iv
+            WHERE iv.item_type = 'raw_materials_cost'
+              AND iv.item_code = UPPER(TRIM(r."pgNo"))
+            LIMIT 1
+        ),
+        1
+    )
+    ORDER BY UPPER(TRIM(r."pgNo")), r.last_updated_at DESC NULLS LAST, r.id DESC
+),
+initail_rate AS (
+    SELECT DISTINCT ON (UPPER(TRIM(r."pgNo")))
+        TRIM(r."pgNo") AS pgno,
+        NULLIF(r.rateperkg, 0) / 1000.0 AS ratepergram,
+        NULLIF(r.rateperlitre, 0) / 1000.0 AS rateperml,
+        NULLIF(r.rateperpiece, 0) AS rateperpiece,
+        COALESCE(NULLIF(TRIM(r.based_on_billno), ''), 'recipe') AS based_on_billno
+    FROM public.initail_raw_materail_cost_billno_reciepe r
+    ORDER BY UPPER(TRIM(r."pgNo")), r.source_row_id DESC
+),
+picked AS (
     SELECT DISTINCT ON (TRIM(sb.pgno))
+        sb.id AS baseline_id,
         TRIM(sb.pgno) AS pgno,
         sb.baseline_date,
-        COALESCE(sb.qty_gm, 0)::numeric AS qty_gm,
-        COALESCE(sb.qty_ml, 0)::numeric AS qty_ml,
-        COALESCE(sb.qty_piece, 0)::numeric AS qty_piece
+        sb.status,
+        COALESCE(sb.qty_gm, 0)::numeric AS gm,
+        COALESCE(sb.qty_ml, 0)::numeric AS ml,
+        COALESCE(sb.qty_piece, 0)::numeric AS piece,
+        sb.verified_by,
+        sb.remarks
     FROM public.stock_baselines sb
     CROSS JOIN params p
-    WHERE LOWER(TRIM(sb.status)) = 'active'
-      AND sb.baseline_date = p.baseline_date
+    WHERE (
+            p.baseline_date IS NULL
+            AND LOWER(TRIM(sb.status)) = 'active'
+          )
+       OR (
+            p.baseline_date IS NOT NULL
+            AND sb.baseline_date = p.baseline_date
+          )
     ORDER BY TRIM(sb.pgno), sb.created_at DESC, sb.id DESC
 ),
-rmc_latest AS (
-    SELECT DISTINCT ON (TRIM("pgNo"))
-        TRIM("pgNo") AS pgno,
-        ratepergram,
-        rateperml,
-        rateperpiece,
-        based_on_billno,
-        version
-    FROM public.raw_materials_cost
-    ORDER BY TRIM("pgNo"), version DESC, last_updated_at DESC, id DESC
-),
-catalog_names AS (
-    SELECT TRIM(rm."pgNo") AS pgno, MIN(TRIM(rm.itemname)) AS catalog_name
-    FROM public.raw_materials rm
-    WHERE rm."pgNo" IS NOT NULL AND TRIM(rm."pgNo") <> ''
-    GROUP BY TRIM(rm."pgNo")
-),
-valued AS (
+stock AS (
     SELECT
         b.pgno,
-        cn.catalog_name,
+        b.baseline_id,
         b.baseline_date,
-        du.destination_unit,
-        b.qty_gm,
-        b.qty_ml,
-        b.qty_piece,
-        CASE LOWER(TRIM(du.destination_unit))
-            WHEN 'gm' THEN b.qty_gm
-            WHEN 'ml' THEN b.qty_ml
-            WHEN 'piece' THEN b.qty_piece
-        END AS baseline_qty,
-        CASE LOWER(TRIM(du.destination_unit))
-            WHEN 'gm' THEN r.ratepergram
-            WHEN 'ml' THEN r.rateperml
-            WHEN 'piece' THEN r.rateperpiece
-        END AS rate_per_unit,
-        r.based_on_billno,
-        ROUND(
-            CASE LOWER(TRIM(du.destination_unit))
-                WHEN 'gm' THEN b.qty_gm * COALESCE(r.ratepergram, 0)
-                WHEN 'ml' THEN b.qty_ml * COALESCE(r.rateperml, 0)
-                WHEN 'piece' THEN b.qty_piece * COALESCE(r.rateperpiece, 0)
-                ELSE 0
-            END::numeric,
-            2
-        ) AS baseline_value
-    FROM baseline b
-    LEFT JOIN catalog_names cn ON cn.pgno = b.pgno
-    LEFT JOIN public.raw_materials_destination_unit du ON TRIM(du.pg_no) = b.pgno
-    LEFT JOIN rmc_latest r ON r.pgno = b.pgno
-    WHERE COALESCE(b.qty_gm, 0) <> 0
-       OR COALESCE(b.qty_ml, 0) <> 0
-       OR COALESCE(b.qty_piece, 0) <> 0
+        b.status,
+        STRING_AGG(
+            DISTINCT NULLIF(TRIM(rm.itemname), ''),
+            ', ' ORDER BY NULLIF(TRIM(rm.itemname), '')
+        ) AS itemnames,
+        COALESCE(NULLIF(LOWER(TRIM(rdu.destination_unit)), ''), 'gm') AS destination_unit,
+        b.gm,
+        b.ml,
+        b.piece,
+        b.verified_by,
+        b.remarks
+    FROM picked b
+    LEFT JOIN public.raw_materials rm ON TRIM(rm."pgNo") = b.pgno
+    LEFT JOIN public.raw_materials_destination_unit rdu ON TRIM(rdu.pg_no) = b.pgno
+    GROUP BY
+        b.pgno, b.baseline_id, b.baseline_date, b.status,
+        b.gm, b.ml, b.piece, b.verified_by, b.remarks,
+        rdu.destination_unit
 )
-SELECT v.*, (SELECT baseline_date FROM params) AS priced_as_of_baseline
-FROM valued v
-ORDER BY baseline_value DESC NULLS LAST, pgno;
+SELECT
+    s.pgno AS "pgNo",
+    s.itemnames,
+    s.baseline_id,
+    to_char(s.baseline_date, 'YYYY-MM-DD') AS baseline_date,
+    s.status,
+    s.destination_unit,
+    CASE LOWER(s.destination_unit)
+        WHEN 'gm' THEN s.gm
+        WHEN 'ml' THEN s.ml
+        WHEN 'piece' THEN s.piece
+    END AS qty_in_dest_unit,
+    CASE LOWER(s.destination_unit)
+        WHEN 'gm' THEN COALESCE(c.ratepergram, i.ratepergram)
+        WHEN 'ml' THEN COALESCE(c.rateperml, i.rateperml)
+        WHEN 'piece' THEN COALESCE(c.rateperpiece, i.rateperpiece)
+    END AS rate_per_unit,
+    CASE
+        WHEN LOWER(s.destination_unit) = 'gm' AND c.ratepergram IS NOT NULL THEN c.based_on_billno
+        WHEN LOWER(s.destination_unit) = 'ml' AND c.rateperml IS NOT NULL THEN c.based_on_billno
+        WHEN LOWER(s.destination_unit) = 'piece' AND c.rateperpiece IS NOT NULL THEN c.based_on_billno
+        ELSE i.based_on_billno
+    END AS billno,
+    CASE
+        WHEN LOWER(s.destination_unit) = 'gm' AND c.ratepergram IS NOT NULL THEN 'raw_materials_cost'
+        WHEN LOWER(s.destination_unit) = 'ml' AND c.rateperml IS NOT NULL THEN 'raw_materials_cost'
+        WHEN LOWER(s.destination_unit) = 'piece' AND c.rateperpiece IS NOT NULL THEN 'raw_materials_cost'
+        WHEN i.pgno IS NOT NULL THEN 'initail_raw_materail_cost_billno_reciepe'
+        ELSE NULL
+    END AS rate_source,
+    ROUND(
+        (
+            CASE LOWER(s.destination_unit)
+                WHEN 'gm' THEN COALESCE(s.gm, 0) * COALESCE(c.ratepergram, i.ratepergram, 0)
+                WHEN 'ml' THEN COALESCE(s.ml, 0) * COALESCE(c.rateperml, i.rateperml, 0)
+                WHEN 'piece' THEN COALESCE(s.piece, 0) * COALESCE(c.rateperpiece, i.rateperpiece, 0)
+                ELSE 0
+            END
+        )::numeric,
+        2
+    ) AS line_value_inr,
+    s.verified_by,
+    s.remarks
+FROM stock s
+LEFT JOIN latest_rmc c ON TRIM(c.pgno) = TRIM(s.pgno)
+LEFT JOIN initail_rate i ON UPPER(TRIM(i.pgno)) = UPPER(TRIM(s.pgno))
+ORDER BY
+    line_value_inr DESC NULLS LAST,
+    LOWER(regexp_replace(TRIM(s.pgno), '[0-9].*$', '', 'g')),
+    COALESCE(NULLIF(substring(TRIM(s.pgno) FROM '([0-9]+)'), '')::bigint, 0),
+    LOWER(regexp_replace(TRIM(s.pgno), '^[^0-9]*[0-9]+', '', 'g')),
+    LOWER(TRIM(s.pgno));

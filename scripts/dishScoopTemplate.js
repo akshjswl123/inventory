@@ -31,41 +31,26 @@ function buildDishScoopConfigRows(dishName, dishCode) {
         });
     }
 
-    const reciepeUnits = [
-        { unit: 'gm', dest: 'gm', chain: 'gm:1:gm', g: 1, ml: null, p: null },
-        { unit: 'ml', dest: 'ml', chain: 'ml:1:ml', g: null, ml: 1, p: null },
-        { unit: 'piece', dest: 'piece', chain: 'piece:1:piece', g: null, ml: null, p: 1 }
-    ];
-    reciepeUnits.forEach(u => {
-        push({
-            destination_unit: u.dest,
-            scoop_name: `${name}_${u.unit}_reciepe`,
-            factor: 1,
-            conversion_chain: u.chain,
-            qty_in_grams: u.g,
-            qty_in_ml: u.ml,
-            qty_in_piece: u.p
-        });
-    });
-
+    // One dest per dish (default gm). User can switch dest on dishes_scoop.html;
+    // old gm/ml/piece cores are deleted. Do not seed all three dest units.
     push({
-        destination_unit: 'portion',
-        scoop_name: `${name}_portion_reciepe`,
+        destination_unit: 'gm',
+        scoop_name: `${name}_gm_reciepe`,
         factor: 1,
-        conversion_chain: 'portion:1:portion',
-        qty_in_grams: null,
+        conversion_chain: 'gm:1:gm',
+        qty_in_grams: 1,
         qty_in_ml: null,
-        qty_in_piece: 1
+        qty_in_piece: null
     });
 
     push({
-        destination_unit: 'portion',
+        destination_unit: 'gm',
         scoop_name: `${name}_1_portion`,
-        factor: 1,
+        factor: 250,
         conversion_chain: null,
-        qty_in_grams: null,
+        qty_in_grams: 250,
         qty_in_ml: null,
-        qty_in_piece: 1
+        qty_in_piece: null
     });
 
     if (processed) {

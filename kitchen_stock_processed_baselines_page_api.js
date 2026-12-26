@@ -10,12 +10,31 @@ const ENSURE_SQL = fs.readFileSync(
 );
 
 const PROCESSED_DISHES_CATALOG_SQL = `
-SELECT dish_code, dish_name, 'gm' AS destination_unit
-FROM public.dishes
-WHERE TRIM(dish_code) IS NOT NULL
-  AND TRIM(dish_code) <> ''
-  AND UPPER(TRIM(dish_code)) NOT LIKE 'D%'
-ORDER BY UPPER(TRIM(dish_code)), dish_code
+SELECT
+    d.dish_code,
+    d.dish_name,
+    COALESCE(NULLIF(LOWER(TRIM(ddu.destination_unit)), ''), 'gm') AS destination_unit,
+    dc.dish_cost,
+    w.wire AS inventory_scoop_wire,
+    w.scoop_factor AS inventory_factor
+FROM public.dishes d
+LEFT JOIN public.dishes_default_scoop_destination_unit ddu
+    ON TRIM(ddu.dish_code) = TRIM(d.dish_code)
+LEFT JOIN public.dish_cost dc
+    ON UPPER(TRIM(dc.dish_code)) = UPPER(TRIM(d.dish_code))
+LEFT JOIN LATERAL (
+    SELECT wire, scoop_factor
+    FROM public.v_dishes_scoop_lookup_wires
+    WHERE UPPER(TRIM(dish_code)) = UPPER(TRIM(d.dish_code))
+      AND lookup_key = 'inventory'
+      AND LOWER(TRIM(status)) = 'active'
+    ORDER BY version DESC NULLS LAST
+    LIMIT 1
+) w ON true
+WHERE TRIM(d.dish_code) IS NOT NULL
+  AND TRIM(d.dish_code) <> ''
+  AND UPPER(TRIM(d.dish_code)) NOT LIKE 'D%'
+ORDER BY UPPER(TRIM(d.dish_code)), d.dish_code
 `;
 
 const BASELINE_DATES_SQL = `
@@ -26,19 +45,33 @@ ORDER BY baseline_date DESC
 
 const BASELINE_LIST_SQL = `
 SELECT
-    id,
-    dish_code,
-    dish_name,
-    baseline_date,
-    qty,
-    destination_unit,
-    verified_by,
-    status,
-    remarks,
-    created_at,
-    created_by
-FROM public.kitchen_stock_processed_baselines
-WHERE baseline_date = $1::date
+    b.id,
+    b.dish_code,
+    b.dish_name,
+    b.baseline_date,
+    b.qty,
+    b.destination_unit,
+    b.verified_by,
+    b.status,
+    b.remarks,
+    b.created_at,
+    b.created_by,
+    dc.dish_cost,
+    w.wire AS inventory_scoop_wire,
+    w.scoop_factor AS inventory_factor
+FROM public.kitchen_stock_processed_baselines b
+LEFT JOIN public.dish_cost dc
+    ON UPPER(TRIM(dc.dish_code)) = UPPER(TRIM(b.dish_code))
+LEFT JOIN LATERAL (
+    SELECT wire, scoop_factor
+    FROM public.v_dishes_scoop_lookup_wires
+    WHERE UPPER(TRIM(dish_code)) = UPPER(TRIM(b.dish_code))
+      AND lookup_key = 'inventory'
+      AND LOWER(TRIM(status)) = 'active'
+    ORDER BY version DESC NULLS LAST
+    LIMIT 1
+) w ON true
+WHERE b.baseline_date = $1::date
 `;
 
 let pagePool;
@@ -73,6 +106,11 @@ function mapRow(row) {
     const d = row.baseline_date;
     const baseline_date =
         d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
+    const dishCost = row.dish_cost != null ? Number(row.dish_cost) : null;
+    const lineValue =
+        qty != null && dishCost != null && Number.isFinite(qty) && Number.isFinite(dishCost)
+            ? Math.round(qty * dishCost * 100) / 100
+            : null;
     return {
         id: row.id,
         dish_code: row.dish_code,
@@ -81,6 +119,10 @@ function mapRow(row) {
         qty: qtyLabel,
         qty_numeric: qty,
         destination_unit: unit,
+        dish_cost: dishCost,
+        stock_value: lineValue,
+        inventory_scoop_wire: row.inventory_scoop_wire || '',
+        inventory_factor: row.inventory_factor != null ? Number(row.inventory_factor) : null,
         verified_by: row.verified_by,
         status: row.status,
         remarks: row.remarks,
@@ -124,10 +166,10 @@ function registerKitchenStockProcessedBaselinesPageRoutes(app) {
         let sql = BASELINE_LIST_SQL;
         const params = [dateStr];
         if (statusRaw === 'active' || statusRaw === 'retired') {
-            sql += ` AND LOWER(TRIM(status)) = $2`;
+            sql += ` AND LOWER(TRIM(b.status)) = $2`;
             params.push(statusRaw);
         }
-        sql += ` ORDER BY UPPER(TRIM(dish_code)), dish_code`;
+        sql += ` ORDER BY UPPER(TRIM(b.dish_code)), b.dish_code`;
 
         try {
             await ensureTable();
@@ -153,7 +195,10 @@ function registerKitchenStockProcessedBaselinesPageRoutes(app) {
                 rows: rows.map((r) => ({
                     dish_code: r.dish_code,
                     dish_name: r.dish_name,
-                    destination_unit: r.destination_unit || 'gm'
+                    destination_unit: r.destination_unit || 'gm',
+                    dish_cost: r.dish_cost != null ? Number(r.dish_cost) : null,
+                    inventory_scoop_wire: r.inventory_scoop_wire || '',
+                    inventory_factor: r.inventory_factor != null ? Number(r.inventory_factor) : null
                 }))
             });
         } catch (err) {

@@ -150,8 +150,8 @@
     <h1>Stock baselines</h1>
     <p class="sub">
       Baselines for a physical count date — item names from <code>raw_materials</code>.
-      <code>qty</code> shows gm/ml/piece with labels; <code>qty_in_packaging</code> uses the largest
-      <code>scoop_config</code> factor (e.g. <em>3 bag</em> or <em>2 bag 2000 gm</em>).
+      <code>qty</code> shows gm/ml/piece with labels; <code>qty_in_packaging</code> uses the
+      <code>raw_materials_inventory</code> scoop factor (e.g. <em>3 bag</em>).
       <a href="kitchen_stock_baselines.html">Kitchen baselines</a> · <a href="index.html">Main app</a>
     </p>
 
@@ -247,7 +247,7 @@
             </div>
           </div>
         </div>
-        <p class="hint">Full <code>raw_materials</code> catalog — blank storage is fine. Add qty + <strong>scoopUsed</strong> lines per item. System stock columns use <code>current_stock_by_pgno</code>.</p>
+        <p class="hint">Full <code>raw_materials</code> catalog — blank storage is fine. Add qty + <strong>scoopUsed</strong> lines per item. System stock columns use <code>current_stock_by_pgno_v2</code> (inventory / in / out scoops). Legacy <code>current_stock_by_pgno</code> sunset later.</p>
       </div>
       <div class="card tbl-wrap">
         <table id="createTbl">

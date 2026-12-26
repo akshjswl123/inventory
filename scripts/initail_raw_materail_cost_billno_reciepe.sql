@@ -1,5 +1,6 @@
--- Initial raw material rates from ratePer.csv (bill pinned to recipe / reciepe exports).
--- Source: data/ratePer.csv
+-- TEMPORARY lookup for dish_cost_cases dest-rate fallback (ratePer.csv).
+-- Not live raw_materials_cost. Drop this table + the marked CTE in
+-- scripts/useful_queries/dish_cost_cases.sql when recipe fill is retired.
 -- Rates are per kg / litre / piece (sheet scale), not per gm/ml.
 -- Run:  psql ... -f scripts/initail_raw_materail_cost_billno_reciepe.sql
 -- Load: ./scripts/initail_raw_materail_cost_billno_reciepe_import.sh

@@ -2,6 +2,8 @@
 -- raw_materials_cost — purchase LINE detail (like Recipe Calculate cost breakdown)
 -- =============================================================================
 -- One row per bill line: bill, scoopin, factor, qty_in_*, units_per_scoop, base_qty, calc_rate.
+-- Scoop resolve: raw_materials_scoop + raw_materials_in + raw_materials_destination_unit
+--   (same wire + units as Bill In Save — see rmScoopBillIn.js / dbqueries upsertRawMaterialsCost).
 -- Same math as bill Save + raw_materials_cost_latest.sql:
 --   units_per_scoop = COALESCE(qty_in_grams|ml|piece, factor, 1)
 --   calc_rate = itemtotal / (qty * units_per_scoop)
@@ -146,33 +148,39 @@ lines AS (
     SELECT
         p.*,
         cn.catalog_names_agg,
-        sc.scoop_name AS matched_scoop_name,
-        LOWER(TRIM(sc.destination_unit)) AS destination_unit,
-        sc.factor,
-        sc.qty_in_grams,
-        sc.qty_in_ml,
-        sc.qty_in_piece,
-        sc.version AS scoop_config_version,
-        (sc.scoop_name IS NOT NULL) AS scoop_join_ok
+        CASE
+            WHEN rms.scoop_id IS NOT NULL THEN
+                LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+                || '_' || LOWER(TRIM(rms.scoop_name))
+                || COALESCE(NULLIF(LOWER(TRIM(rmi.suffix)), ''), '_in')
+            ELSE NULL
+        END AS matched_scoop_name,
+        LOWER(TRIM(rdu.destination_unit)) AS destination_unit,
+        rms.factor,
+        rms.qty_in_grams,
+        rms.qty_in_ml,
+        rms.qty_in_piece,
+        rms.version AS scoop_config_version,
+        (
+            rms.scoop_id IS NOT NULL
+            AND rdu.destination_unit IS NOT NULL
+            AND TRIM(rdu.destination_unit) <> ''
+        ) AS scoop_join_ok
     FROM purchases p
     LEFT JOIN catalog_names cn ON cn.pgno = p.pgno
-    LEFT JOIN public.scoop_config sc
-        ON sc.scoop_name = p.scoopin
-       AND TRIM(sc.scoop_item_id) = p.pgno
-       AND LOWER(TRIM(sc.scoop_item_name)) = LOWER(TRIM(p.itemname))
-       AND COALESCE(sc.unused, false) = false
-       AND sc.destination_unit IS NOT NULL
-       AND TRIM(sc.destination_unit) <> ''
-       AND sc.version = COALESCE(
-           (
-               SELECT iv.version
-               FROM public.item_versions iv
-               WHERE iv.item_type = 'scoop_config'
-                 AND iv.item_code = LOWER(TRIM(sc.scoop_name))
-               LIMIT 1
-           ),
-           1
-       )
+    LEFT JOIN public.raw_material_selected_scoop rss
+        ON TRIM(rss.pg_no_or_dishcode) = p.pgno
+    LEFT JOIN public.raw_materials_in rmi
+        ON TRIM(rmi.pg_no) = p.pgno
+    LEFT JOIN public.raw_materials_scoop rms
+        ON rms.scoop_id = rmi.scoop_id
+       AND LOWER(TRIM(rms.status)) = 'active'
+       AND LOWER(TRIM(COALESCE(NULLIF(TRIM(rss.selected_scoop_name), ''), rms.scoop_item_name)))
+           || '_' || LOWER(TRIM(rms.scoop_name))
+           || COALESCE(NULLIF(LOWER(TRIM(rmi.suffix)), ''), '_in')
+           = LOWER(TRIM(p.scoopin))
+    LEFT JOIN public.raw_materials_destination_unit rdu
+        ON TRIM(rdu.pg_no) = p.pgno
 ),
 
 priced AS (
