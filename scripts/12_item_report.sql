@@ -37,8 +37,16 @@ CREATE TABLE IF NOT EXISTS public.item_report_lines
         UNIQUE (invoice_no, report_date, item_name, area)
 ) TABLESPACE pg_default;
 
-ALTER TABLE IF EXISTS public.item_report_lines OWNER TO poc;
-GRANT ALL ON TABLE public.item_report_lines TO poc;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'poc') THEN
+        EXECUTE 'ALTER TABLE public.item_report_lines OWNER TO poc';
+        EXECUTE 'GRANT ALL ON TABLE public.item_report_lines TO poc';
+    ELSE
+        EXECUTE 'ALTER TABLE public.item_report_lines OWNER TO CURRENT_USER';
+    END IF;
+END
+$$;
 
 DROP TRIGGER IF EXISTS item_report_lines_touch_last_updated_at ON public.item_report_lines;
 CREATE TRIGGER item_report_lines_touch_last_updated_at
