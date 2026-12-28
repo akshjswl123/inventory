@@ -28,6 +28,7 @@ const {
     upsertDishCostFromStaging,
     fetchStaticData,
     waitForDb,
+    applyAppRoles,
     runSeedData,
     getDbInfo,
     checkDbConnection,
@@ -61,6 +62,7 @@ const {
 } = require('./kitchen_stock_processed_baselines_page_api');
 const { registerRawMaterialsScoopPageRoutes } = require('./raw_materials_scoop_page_api');
 const { registerDishesScoopPageRoutes } = require('./dishes_scoop_page_api');
+const { registerMaterialConsumptionPageRoutes } = require('./material_consumption_page_api');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -126,6 +128,7 @@ registerPetpoojaExecutiveSummaryPageRoutes(app);
 registerKitchenStockProcessedBaselinesPageRoutes(app);
 registerRawMaterialsScoopPageRoutes(app);
 registerDishesScoopPageRoutes(app);
+registerMaterialConsumptionPageRoutes(app);
 
 app.use('/data', express.static(path.join(__dirname, 'data')));
 app.use(express.static(path.join(__dirname))); // serves index.html, excelToCSV.html, report.js
@@ -788,7 +791,10 @@ app.get('/api/item-report', async (req, res) => {
     try {
         const data = await listItemReportLines({
             limit: req.query.limit,
-            offset: req.query.offset
+            offset: req.query.offset,
+            status: req.query.status,
+            startDate: req.query.startDate || req.query.start,
+            endDate: req.query.endDate || req.query.end
         });
         res.json(data);
     } catch (err) {
@@ -843,7 +849,7 @@ app.get('/api/item-report/analysis', async (req, res) => {
 });
 
 /*
- * POST /api/item-report/import — upsert rows parsed in browser (itemReportCsv.js)
+ * POST /api/item-report/import — POS lines into staging; rebuild summed item_report_lines for those dates
  * Body: { rows: [...], skipped?: number, failed?: [...] }
  */
 app.post('/api/item-report/import', async (req, res) => {
@@ -858,6 +864,11 @@ app.post('/api/item-report/import', async (req, res) => {
             parsed: rows.length,
             inserted: upsert.inserted,
             updated: upsert.updated,
+            staging_rows: upsert.staging_rows,
+            lines_rows: upsert.lines_rows,
+            sum_qty: upsert.sum_qty,
+            sum_final_total: upsert.sum_final_total,
+            dates: upsert.dates,
             skipped: Number(req.body.skipped) || 0,
             failed
         });
@@ -870,6 +881,7 @@ app.post('/api/item-report/import', async (req, res) => {
 async function startServer() {
     try {
         await waitForDb();
+        await applyAppRoles();
         await ensureItemReportTable();
         const seedResult = await runSeedData();
         if (!seedResult.skipped) {

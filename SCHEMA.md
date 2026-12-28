@@ -90,10 +90,12 @@ These are the tables and reports most people care about day to day. Names match 
 | `petpooja_menu` | PetPooja POS menu export (wide row per `item_id`): categories, prices/availability by channel. Import via `scripts/petpooja_menu_import.sh`. |
 | `dish_cost_staging` | CSV import staging for dish cost export—mostly text columns before load/transform (see `useful.sql`). |
 | `dish_cost` | Published dish cost breakdown from staging: recipe lines, rates, line/dish costs, incomplete flag, etc. One row per `dish_code` (unique). |
-| `item_report_lines` | POS item report lines from Excel: invoice, date, item, area, qty, payment/order metadata, totals. Unique per invoice/date/item/area. |
+| `item_report_staging` | POS CSV lines as imported (no unique dish key). Replaced per `report_date` on re-upload. |
+| `item_report_lines` | Summed POS lines: unique per invoice/date/item/area; qty and money are `SUM` of staging for those dates. |
 | `item_versions` | Version counter per logical item: one row per `(item_code, item_type)`. Types: `dishes` (recipe), `dish_cost_staging` (published cost), `raw_materials_cost`, `scoop_config`. Bumped via `bump_item_version()`. |
+| `material_consumption_report` | Consumption window: initial + purchases − final per pgNo. Refresh via `refresh_material_consumption_report(start, end)`. |
 
-**Total: 40 tables** (includes raw-material scoop v2 and dishes scoop v2)
+**Total: 42 tables** (includes raw-material scoop v2 and dishes scoop v2)
 
 ---
 

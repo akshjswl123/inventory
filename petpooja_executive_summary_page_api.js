@@ -3,10 +3,14 @@
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
+const { withAppRoleEnsure } = require('./appRoleSql');
 
-const ENSURE_SQL = fs.readFileSync(
-    path.join(__dirname, 'scripts', '48_petpooja_executive_summary.sql'),
-    'utf8'
+const ENSURE_SQL = withAppRoleEnsure(
+    fs.readFileSync(
+        path.join(__dirname, 'scripts', '48_petpooja_executive_summary.sql'),
+        'utf8'
+    ),
+    'petpooja_executive_summary'
 );
 
 const ALLOWED_SECTIONS = new Set([

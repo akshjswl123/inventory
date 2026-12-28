@@ -3,10 +3,14 @@
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
+const { withAppRoleEnsure } = require('./appRoleSql');
 
-const ENSURE_SQL = fs.readFileSync(
-    path.join(__dirname, 'scripts', '49_kitchen_stock_processed_baselines.sql'),
-    'utf8'
+const ENSURE_SQL = withAppRoleEnsure(
+    fs.readFileSync(
+        path.join(__dirname, 'scripts', '49_kitchen_stock_processed_baselines.sql'),
+        'utf8'
+    ),
+    'kitchen_stock_processed_baselines'
 );
 
 const PROCESSED_DISHES_CATALOG_SQL = `

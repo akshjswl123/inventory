@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Material consumption</title>
+  <style>
+    :root { --primary: #0d6efd; --ok: #198754; --danger: #dc3545; --border: #dee2e6; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 24px 40px;
+      background: #f4f4f8;
+      color: #222;
+    }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { font-size: 13px; color: #555; margin: 0 0 16px; }
+    .sub a { color: var(--primary); }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      margin-bottom: 14px;
+    }
+    .api-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .api-bar input { min-width: 280px; padding: 6px 8px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    label { font-size: 13px; }
+    input[type="date"] { font-size: 13px; padding: 6px 8px; }
+    button {
+      font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.plain { background: #f8f9fa; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
+    th { background: #f8f9fa; text-align: left; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tfoot td { font-weight: 600; background: #f8f9fa; }
+    .table-wrap { overflow: auto; max-height: 70vh; margin-top: 8px; }
+    #msg { font-size: 12px; color: #666; }
+    #msg.ok { color: var(--ok); }
+    #msg.err { color: var(--danger); }
+    .hint { font-size: 12px; color: #666; margin: 0 0 8px; }
+    .empty { color: #888; font-style: italic; text-align: center; }
+    .stats { display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; }
+    .stats strong { font-size: 1.15rem; }
+    code { font-size: 12px; background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Material consumption</h1>
+  <p class="sub">
+    <code>consumed = initial stock + purchases − final stock</code>
+    for store + kitchen baselines (latest count on or before each date).
+    Purchases are Inventory In between the dates, converted to destination unit.
+    Rate is <code>raw_materials_cost</code> else initial.
+    <a href="index.html">Main app</a>
+  </p>
+
+  <div id="apiBar" class="api-bar">
+    <label for="apiBase">App server URL</label>
+    <input type="url" id="apiBase" placeholder="http://localhost:3050" />
+    <button type="button" class="primary" id="connectBtn">Connect</button>
+  </div>
+
+  <div class="card">
+    <div class="actions">
+      <label for="startDate">Start date</label>
+      <input type="date" id="startDate" value="2026-12-06" />
+      <label for="endDate">End date</label>
+      <input type="date" id="endDate" value="2026-12-14" />
+      <button type="button" class="primary" id="runBtn">Run report</button>
+      <button type="button" class="plain" id="loadBtn">Load saved</button>
+      <button type="button" class="plain" id="exportBtn">Export CSV</button>
+      <span id="msg"></span>
+    </div>
+    <p class="hint" id="meta"></p>
+    <div class="stats" id="stats"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>pgNo</th>
+            <th>Item</th>
+            <th>Unit</th>
+            <th class="num">Initial</th>
+            <th class="num">Purchases</th>
+            <th class="num">Final</th>
+            <th class="num">Consumed qty</th>
+            <th class="num">Rate</th>
+            <th class="num">Consumed value (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="body">
+          <tr><td colspan="9" class="empty">Set dates and click Run report.</td></tr>
+        </tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="material_consumption.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-/* Item Report tab — CSV import via itemReportCsv.js, upsert via API. */
+/* Item Report tab — CSV import via itemReportCsv.js; staging + summed lines via API. */
 (function (global) {
   'use strict';
 
@@ -8,6 +8,7 @@
   const SAMPLE_CSV_URL =
     '/data/Item_Report_With_CustomerOrder_Details_2026_10_10_15_03_36_Report.csv';
   const LINES_HIDDEN_KEY = 'itemReportLinesHidden';
+  const OTHER_LINES_HIDDEN_KEY = 'itemReportOtherLinesHidden';
 
   const ANALYSIS_COLUMNS = [
     { key: 'min_date', label: 'Min date' },
@@ -360,8 +361,8 @@
     setLinesHidden(hidden);
   }
 
-  function renderRows(rows) {
-    const tbody = document.getElementById('itemReportBody');
+  function renderRowsInto(tbodyId, rows) {
+    const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
     tbody.innerHTML = '';
     (rows || []).forEach(r => {
@@ -382,17 +383,115 @@
     });
   }
 
+  function updateOtherToggleLabel(hidden) {
+    const btn = document.getElementById('itemReportToggleOtherLinesBtn');
+    if (!btn) return;
+    const n = btn.getAttribute('data-count');
+    const suffix = n != null && n !== '' ? ' (' + n + ')' : '';
+    btn.textContent = (hidden ? 'Show not Success' : 'Hide not Success') + suffix;
+  }
+
+  function setOtherLinesHidden(hidden) {
+    const table = document.getElementById('itemReportOtherLinesTable');
+    if (table) table.hidden = hidden;
+    updateOtherToggleLabel(hidden);
+    try {
+      localStorage.setItem(OTHER_LINES_HIDDEN_KEY, hidden ? '1' : '0');
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyOtherLinesHiddenFromStorage() {
+    let hidden = true;
+    try {
+      const v = localStorage.getItem(OTHER_LINES_HIDDEN_KEY);
+      if (v === '0') hidden = false;
+    } catch (e) { /* ignore */ }
+    setOtherLinesHidden(hidden);
+  }
+
+  function dateQueryString() {
+    const fp = getFilterParams();
+    let qs = '';
+    if (fp.startDate) qs += '&startDate=' + encodeURIComponent(fp.startDate);
+    if (fp.endDate) qs += '&endDate=' + encodeURIComponent(fp.endDate);
+    return qs;
+  }
+
+  function dateRangeKey() {
+    const fp = getFilterParams();
+    return (fp.startDate || '') + '|' + (fp.endDate || '');
+  }
+
+  function applyLineCounts(data, fp) {
+    fp = fp || getFilterParams();
+    const meta = document.getElementById('itemReportMeta');
+    if (meta && data) {
+      meta.textContent = (data.success_total || 0) + ' Success, '
+        + (data.other_total || 0) + ' not Success'
+        + ' of ' + (data.all_total != null ? data.all_total : data.total || 0) + ' summed line(s)'
+        + (data.staging_total != null ? '; staging ' + data.staging_total + ' POS line(s)' : '')
+        + '. Grain: invoice + date + item + area (SUM qty/money).';
+    }
+    const otherCount = (data && (data.other_total != null ? data.other_total : data.total)) || 0;
+    const otherMeta = document.getElementById('itemReportOtherMeta');
+    if (otherMeta) {
+      otherMeta.textContent = otherCount + ' line(s) with status not Success'
+        + (fp.startDate || fp.endDate
+          ? ' in ' + (fp.startDate || '') + ' to ' + (fp.endDate || '')
+          : '')
+        + '.';
+    }
+    const otherBtn = document.getElementById('itemReportToggleOtherLinesBtn');
+    if (otherBtn) {
+      otherBtn.setAttribute('data-count', String(otherCount));
+      const table = document.getElementById('itemReportOtherLinesTable');
+      updateOtherToggleLabel(!table || table.hidden);
+    }
+  }
+
+  let otherLinesLoadedKey = null;
+  let otherLinesLoading = null;
+
+  async function loadOtherLines(force) {
+    const key = dateRangeKey();
+    if (!force && otherLinesLoadedKey === key) return;
+    if (otherLinesLoading) return otherLinesLoading;
+    otherLinesLoading = (async function () {
+      const fp = getFilterParams();
+      const res = await fetch(API + '?limit=5000&status=other' + dateQueryString());
+      const other = await res.json();
+      if (!res.ok) throw new Error(other.error || other.detail || res.statusText);
+      renderRowsInto('itemReportOtherBody', other.rows);
+      applyLineCounts(other, fp);
+      otherLinesLoadedKey = key;
+    })();
+    try {
+      await otherLinesLoading;
+    } finally {
+      otherLinesLoading = null;
+    }
+  }
+
   async function loadFromDb() {
     setMsg('Loading…', 'hint');
     try {
-      const res = await fetch(API + '?limit=500');
+      const fp = getFilterParams();
+      const res = await fetch(API + '?limit=500&status=success' + dateQueryString());
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || data.detail || res.statusText);
-      renderRows(data.rows);
-      const meta = document.getElementById('itemReportMeta');
-      if (meta) {
-        meta.textContent = 'Showing ' + (data.rows ? data.rows.length : 0)
-          + ' of ' + (data.total || 0) + ' rows. Upsert key: invoice + date + item + area.';
+      renderRowsInto('itemReportBody', data.rows);
+      const successMeta = document.getElementById('itemReportSuccessMeta');
+      if (successMeta) {
+        successMeta.textContent = 'Showing ' + (data.rows ? data.rows.length : 0)
+          + ' of ' + (data.success_total || data.total || 0) + ' Success line(s).';
+      }
+      applyLineCounts(data, fp);
+      otherLinesLoadedKey = null;
+      const otherTable = document.getElementById('itemReportOtherLinesTable');
+      if (otherTable && !otherTable.hidden) {
+        await loadOtherLines(true);
+      } else {
+        renderRowsInto('itemReportOtherBody', []);
       }
       setMsg('', '');
       await loadAnalysis();
@@ -416,11 +515,13 @@
     const allFailed = (parsed.failed || []).concat(data.failed || []);
     renderFailed(allFailed);
     const parts = [
-      'Parsed ' + parsed.rows.length + ' line(s)',
-      'inserted ' + (data.inserted || 0),
-      'updated ' + (data.updated || 0),
-      'skipped ' + (parsed.skipped || 0) + ' meta/summary row(s)'
+      'Parsed ' + parsed.rows.length + ' POS line(s)',
+      'staging ' + (data.staging_rows != null ? data.staging_rows : parsed.rows.length),
+      'summed lines ' + (data.lines_rows != null ? data.lines_rows : (data.inserted || 0))
     ];
+    if (data.sum_qty != null) parts.push('qty ' + data.sum_qty);
+    if (data.sum_final_total != null) parts.push('final ' + data.sum_final_total);
+    parts.push('skipped ' + (parsed.skipped || 0) + ' meta/summary row(s)');
     if (allFailed.length) parts.push(allFailed.length + ' failed');
     setMsg(parts.join(', ') + '.', allFailed.length ? 'warn' : 'ok');
     if (!allFailed.length && parsed.rows.length) {
@@ -486,12 +587,28 @@
         loadFromDb();
       });
     }
-    if (summaryRefreshBtn) summaryRefreshBtn.addEventListener('click', loadAnalysis);
+    if (summaryRefreshBtn) summaryRefreshBtn.addEventListener('click', loadFromDb);
     if (exportBtn) exportBtn.addEventListener('click', exportAnalysisCsv);
     if (toggleLinesBtn) {
       toggleLinesBtn.addEventListener('click', () => {
         const table = document.getElementById('itemReportLinesTable');
         setLinesHidden(!(table && table.hidden));
+      });
+    }
+    const toggleOtherBtn = document.getElementById('itemReportToggleOtherLinesBtn');
+    if (toggleOtherBtn) {
+      toggleOtherBtn.addEventListener('click', async () => {
+        const table = document.getElementById('itemReportOtherLinesTable');
+        const willShow = !!(table && table.hidden);
+        if (willShow) {
+          try {
+            await loadOtherLines(false);
+          } catch (e) {
+            setMsg(e.message, 'err');
+            return;
+          }
+        }
+        setOtherLinesHidden(!willShow);
       });
     }
     if (sampleBtn) {
@@ -513,6 +630,7 @@
     renderAnalysisHead();
     bindUi();
     applyLinesHiddenFromStorage();
+    applyOtherLinesHiddenFromStorage();
     await ensureDateBounds();
     await loadFromDb();
   }

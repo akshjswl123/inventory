@@ -772,8 +772,10 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
     <p class="hint" style="margin-top:0;">
       Import POS CSV export (<code>itemReportCsv.js</code>). Leading metadata (Date:, Name:, …) and summary rows (Total) are skipped.
       Required columns: <strong>Date</strong>, <strong>Invoice No.</strong>, <strong>Area</strong>,
-      <strong>Item Name</strong>, <strong>Qty.</strong> Other columns are stored when mapped; extras are ignored.
-      Upsert when the same <strong>invoice + date + item + area</strong> appears again (invoice + date required on every line).
+      <strong>Item Name</strong>, <strong>Qty.</strong>
+      Every POS line is stored in <code>item_report_staging</code>.
+      <code>item_report_lines</code> is rebuilt for those dates with <strong>SUM(qty / money)</strong> per invoice + date + item + area.
+      Re-importing the same dates replaces that window (idempotent).
     </p>
     <div class="actions">
       <input type="file" id="itemReportFile" accept=".csv,text/csv" hidden />
@@ -832,9 +834,10 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
 
     <div id="itemReportLinesWrap">
       <div style="display:flex;align-items:center;gap:10px;margin:22px 0 8px;">
-        <h3 style="font-size:15px; margin:0;">Stored lines</h3>
+        <h3 style="font-size:15px; margin:0;">Stored lines (status = Success)</h3>
         <button type="button" class="plain" id="itemReportToggleLinesBtn">Hide lines</button>
       </div>
+      <p class="hint" id="itemReportSuccessMeta"></p>
       <table id="itemReportLinesTable">
         <thead>
         <tr>
@@ -852,6 +855,32 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
         </tr>
         </thead>
         <tbody id="itemReportBody"></tbody>
+      </table>
+    </div>
+
+    <div id="itemReportOtherLinesWrap">
+      <div style="display:flex;align-items:center;gap:10px;margin:22px 0 8px;">
+        <h3 style="font-size:15px; margin:0;">Lines not Success</h3>
+        <button type="button" class="plain" id="itemReportToggleOtherLinesBtn">Show not Success</button>
+      </div>
+      <p class="hint" id="itemReportOtherMeta"></p>
+      <table id="itemReportOtherLinesTable" hidden>
+        <thead>
+        <tr>
+          <th>id</th>
+          <th>Date</th>
+          <th>Invoice No.</th>
+          <th>Item Name</th>
+          <th>Area</th>
+          <th class="num">Qty</th>
+          <th>Payment</th>
+          <th>Order type</th>
+          <th class="num">Price</th>
+          <th>Category</th>
+          <th>Status</th>
+        </tr>
+        </thead>
+        <tbody id="itemReportOtherBody"></tbody>
       </table>
     </div>
   </div>
@@ -1004,6 +1033,10 @@ docker           <input type="number" id="dishOutQtyOfScoops" min="0" step="any"
       <li>
         <a href="analysis.html" target="_blank" rel="noopener noreferrer">analysis</a>
         <span class="hint">Run saved analyses and view results in a table.</span>
+      </li>
+      <li>
+        <a href="material_consumption.html" target="_blank" rel="noopener noreferrer">Material consumption</a>
+        <span class="hint">Initial + purchases − final for a start/end date (store + kitchen baselines).</span>
       </li>
       <li>
         <a href="current_stock.html" target="_blank" rel="noopener noreferrer">Current stock</a>

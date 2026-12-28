@@ -73,6 +73,10 @@ services:
     volumes:
       - ./server.js:/app/server.js:ro
       - ./dbqueries.js:/app/dbqueries.js:ro
+      - ./material_consumption.html:/app/material_consumption.html:ro
+      - ./material_consumption.js:/app/material_consumption.js:ro
+      - ./material_consumption_page_api.js:/app/material_consumption_page_api.js:ro
+      - ./appRoleSql.js:/app/appRoleSql.js:ro
       - ./pgPoolConfig.js:/app/pgPoolConfig.js:ro
       - ./package.json:/app/package.json:ro
       - ./index.html:/app/index.html:ro

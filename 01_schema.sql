@@ -1262,7 +1262,49 @@ CREATE TRIGGER dish_cost_touch_last_updated_at
     BEFORE UPDATE ON public.dish_cost
     FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
 
--- POS item report lines (import from Excel; see scripts/12_item_report.sql)
+-- POS item report (see scripts/12_item_report.sql): staging = CSV as-is; lines = summed.
+CREATE TABLE IF NOT EXISTS public.item_report_staging
+(
+    id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    load_id uuid NOT NULL,
+    report_date date NOT NULL,
+    invoice_no text NOT NULL,
+    item_name text NOT NULL,
+    area text NOT NULL,
+    qty numeric NOT NULL,
+    event_timestamp timestamp with time zone,
+    payment_type text,
+    order_type text,
+    price numeric,
+    sub_total numeric,
+    discount numeric,
+    tax numeric,
+    final_total numeric,
+    status text,
+    table_no text,
+    server_name text,
+    covers numeric,
+    variation text,
+    category text,
+    group_name text,
+    hsn text,
+    phone text,
+    customer_name text,
+    address text,
+    gst text,
+    assign_to text,
+    non_taxable numeric,
+    line_total numeric,
+    created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT item_report_staging_pkey PRIMARY KEY (id)
+) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS item_report_staging_report_date_idx
+    ON public.item_report_staging (report_date);
+
+ALTER TABLE IF EXISTS public.item_report_staging OWNER TO poc;
+GRANT ALL ON TABLE public.item_report_staging TO poc;
+
 CREATE TABLE IF NOT EXISTS public.item_report_lines
 (
     id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
@@ -1308,6 +1350,30 @@ DROP TRIGGER IF EXISTS item_report_lines_touch_last_updated_at ON public.item_re
 CREATE TRIGGER item_report_lines_touch_last_updated_at
     BEFORE UPDATE ON public.item_report_lines
     FOR EACH ROW EXECUTE FUNCTION public.touch_last_updated_at();
+
+-- Material consumption (see scripts/50_material_consumption_report.sql)
+CREATE TABLE IF NOT EXISTS public.material_consumption_report
+(
+    startdate date NOT NULL,
+    enddate date NOT NULL,
+    itemname text,
+    pgno text NOT NULL,
+    destination_unit text,
+    initial_stock numeric,
+    purchases numeric,
+    final_stock numeric,
+    consumed_qty numeric,
+    rate_per_unit numeric,
+    consumed_value numeric,
+    CONSTRAINT material_consumption_report_window_pgno_key
+        UNIQUE (startdate, enddate, pgno)
+) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS material_consumption_report_window_idx
+    ON public.material_consumption_report (startdate, enddate);
+
+ALTER TABLE IF EXISTS public.material_consumption_report OWNER TO poc;
+GRANT ALL ON TABLE public.material_consumption_report TO poc;
 
 -- item_versions: one row per (item_code, item_type).
 -- Per dish code (UPPER): item_type 'dishes' = recipe version (Recipe Maker Save to DB);

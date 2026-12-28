@@ -10,6 +10,7 @@ const { buildDefaultScoopConfigRows } = require('./scoopUnitDefaultsBuilder');
 const { sqlRmScoopInWire } = require('./rmScoopBillIn');
 const { loadDishScoopConfigByDishCode, ensureDishScoopDefaults } = require('./dishScoop');
 const { dbEnv, createPoolConfig, sslOptionsFromEnv } = require('./pgPoolConfig');
+const { withAppRoleEnsure, applyAppRoles } = require('./appRoleSql');
 
 function assertSafeDbName(name) {
     if (!name || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
@@ -1730,121 +1731,147 @@ async function listDishesForCostCalculation() {
     }));
 }
 
-const ITEM_REPORT_ENSURE_SQL = fs.readFileSync(
-    path.join(__dirname, 'scripts', '12_item_report.sql'),
-    'utf8'
+const ITEM_REPORT_ENSURE_SQL = withAppRoleEnsure(
+    fs.readFileSync(
+        path.join(__dirname, 'scripts', '12_item_report.sql'),
+        'utf8'
+    ),
+    'item_report_staging',
+    'item_report_lines'
 );
 
 async function ensureItemReportTable() {
     await pool.query(ITEM_REPORT_ENSURE_SQL);
 }
 
-const ITEM_REPORT_UPSERT_SQL = `
-INSERT INTO public.item_report_lines (
-    report_date, invoice_no, item_name, area, qty,
+const ITEM_REPORT_STAGING_INSERT_SQL = `
+INSERT INTO public.item_report_staging (
+    load_id, report_date, invoice_no, item_name, area, qty,
     event_timestamp, payment_type, order_type, price, sub_total, discount, tax,
     final_total, status, table_no, server_name, covers, variation, category,
     group_name, hsn, phone, customer_name, address, gst, assign_to,
     non_taxable, line_total
 ) VALUES (
-    $1::date, $2, $3, $4, $5,
-    $6::timestamptz, $7, $8, $9, $10, $11, $12,
-    $13, $14, $15, $16, $17, $18, $19,
-    $20, $21, $22, $23, $24, $25, $26,
-    $27, $28
+    $1::uuid, $2::date, $3, $4, $5, $6,
+    $7::timestamptz, $8, $9, $10, $11, $12, $13,
+    $14, $15, $16, $17, $18, $19, $20,
+    $21, $22, $23, $24, $25, $26, $27,
+    $28, $29
 )
-ON CONFLICT (invoice_no, report_date, item_name, area)
-DO UPDATE SET
-    qty = EXCLUDED.qty,
-    event_timestamp = EXCLUDED.event_timestamp,
-    payment_type = EXCLUDED.payment_type,
-    order_type = EXCLUDED.order_type,
-    price = EXCLUDED.price,
-    sub_total = EXCLUDED.sub_total,
-    discount = EXCLUDED.discount,
-    tax = EXCLUDED.tax,
-    final_total = EXCLUDED.final_total,
-    status = EXCLUDED.status,
-    table_no = EXCLUDED.table_no,
-    server_name = EXCLUDED.server_name,
-    covers = EXCLUDED.covers,
-    variation = EXCLUDED.variation,
-    category = EXCLUDED.category,
-    group_name = EXCLUDED.group_name,
-    hsn = EXCLUDED.hsn,
-    phone = EXCLUDED.phone,
-    customer_name = EXCLUDED.customer_name,
-    address = EXCLUDED.address,
-    gst = EXCLUDED.gst,
-    assign_to = EXCLUDED.assign_to,
-    non_taxable = EXCLUDED.non_taxable,
-    line_total = EXCLUDED.line_total,
-    last_updated_at = CURRENT_TIMESTAMP
-RETURNING (xmax = 0) AS inserted
 `;
+
+function itemReportRowParams(loadId, row) {
+    return [
+        loadId,
+        row.report_date,
+        row.invoice_no,
+        row.item_name,
+        row.area,
+        row.qty,
+        row.event_timestamp,
+        row.payment_type,
+        row.order_type,
+        row.price,
+        row.sub_total,
+        row.discount,
+        row.tax,
+        row.final_total,
+        row.status,
+        row.table_no,
+        row.server_name,
+        row.covers,
+        row.variation,
+        row.category,
+        row.group_name,
+        row.hsn,
+        row.phone,
+        row.customer_name,
+        row.address,
+        row.gst,
+        row.assign_to,
+        row.non_taxable,
+        row.line_total
+    ];
+}
 
 async function upsertItemReportLines(rows) {
     await ensureItemReportTable();
-    const client = await pool.connect();
-    let inserted = 0;
-    let updated = 0;
+    const loadId = require('crypto').randomUUID();
     const failed = [];
+    const valid = [];
+    const dateSet = new Set();
+
+    for (const row of rows) {
+        const reportDate = row.report_date;
+        const invoiceNo = row.invoice_no == null ? '' : String(row.invoice_no).trim();
+        const itemName = row.item_name == null ? '' : String(row.item_name).trim();
+        const area = row.area == null ? '' : String(row.area).trim();
+        const qty = row.qty;
+        const issues = [];
+        if (!reportDate) issues.push('Date is missing or invalid');
+        if (!invoiceNo) issues.push('Invoice No. is missing');
+        if (!itemName) issues.push('Item Name is missing');
+        if (!area) issues.push('Area is missing');
+        if (qty == null || qty === '') issues.push('Qty is missing or invalid');
+        if (issues.length) {
+            failed.push({
+                csv_row: row.csv_row != null ? row.csv_row : row.excel_row,
+                report_date: reportDate,
+                invoice_no: invoiceNo,
+                item_name: itemName,
+                area,
+                qty,
+                reason: issues.join('; ')
+            });
+            continue;
+        }
+        dateSet.add(String(reportDate).slice(0, 10));
+        valid.push({
+            ...row,
+            invoice_no: invoiceNo,
+            item_name: itemName,
+            area
+        });
+    }
+
+    const dates = [...dateSet].sort();
+    const client = await pool.connect();
     try {
         await client.query('BEGIN');
-        for (const row of rows) {
-            try {
-                const res = await client.query(ITEM_REPORT_UPSERT_SQL, [
-                    row.report_date,
-                    row.invoice_no,
-                    row.item_name,
-                    row.area,
-                    row.qty,
-                    row.event_timestamp,
-                    row.payment_type,
-                    row.order_type,
-                    row.price,
-                    row.sub_total,
-                    row.discount,
-                    row.tax,
-                    row.final_total,
-                    row.status,
-                    row.table_no,
-                    row.server_name,
-                    row.covers,
-                    row.variation,
-                    row.category,
-                    row.group_name,
-                    row.hsn,
-                    row.phone,
-                    row.customer_name,
-                    row.address,
-                    row.gst,
-                    row.assign_to,
-                    row.non_taxable,
-                    row.line_total
-                ]);
-                if (res.rows[0] && res.rows[0].inserted) inserted += 1;
-                else updated += 1;
-            } catch (err) {
-                failed.push({
-                    csv_row: row.csv_row != null ? row.csv_row : row.excel_row,
-                    report_date: row.report_date,
-                    invoice_no: row.invoice_no,
-                    item_name: row.item_name,
-                    area: row.area,
-                    qty: row.qty,
-                    reason: err.message
-                });
-            }
+        if (dates.length) {
+            await client.query(
+                'DELETE FROM public.item_report_staging WHERE report_date = ANY($1::date[])',
+                [dates]
+            );
         }
+        for (const row of valid) {
+            await client.query(ITEM_REPORT_STAGING_INSERT_SQL, itemReportRowParams(loadId, row));
+        }
+        const refresh = dates.length
+            ? await client.query(
+                'SELECT * FROM public.refresh_item_report_lines_for_dates($1::date[])',
+                [dates]
+            )
+            : { rows: [{}] };
         await client.query('COMMIT');
+        const stats = refresh.rows[0] || {};
+        return {
+            inserted: Number(stats.lines_rows) || 0,
+            updated: 0,
+            staging_rows: Number(stats.staging_rows) || valid.length,
+            lines_rows: Number(stats.lines_rows) || 0,
+            sum_qty: stats.sum_qty != null ? Number(stats.sum_qty) : null,
+            sum_final_total: stats.sum_final_total != null ? Number(stats.sum_final_total) : null,
+            dates,
+            load_id: loadId,
+            failed
+        };
     } catch (err) {
         await client.query('ROLLBACK');
         throw err;
     } finally {
         client.release();
     }
-    return { inserted, updated, failed };
 }
 
 function normalizeItemReportChannel(raw) {
@@ -1862,9 +1889,12 @@ function itemReportAreaFilterSql(channel) {
     return `UPPER(TRIM(area)) NOT IN ('SWIGGY', 'ZOMATO')`;
 }
 
-const DINEIN_MENU_ENSURE_SQL = fs.readFileSync(
-    path.join(__dirname, 'scripts', '26_dinein_menu.sql'),
-    'utf8'
+const DINEIN_MENU_ENSURE_SQL = withAppRoleEnsure(
+    fs.readFileSync(
+        path.join(__dirname, 'scripts', '26_dinein_menu.sql'),
+        'utf8'
+    ),
+    'dinein_menu'
 );
 
 async function ensureDineinMenuTable() {
@@ -2057,20 +2087,79 @@ async function listItemReportLines(opts) {
     opts = opts || {};
     const limit = Math.min(Math.max(Number(opts.limit) || 500, 1), 5000);
     const offset = Math.max(Number(opts.offset) || 0, 0);
+    const status = String(opts.status || '').trim().toLowerCase();
+    const startDate = String(opts.startDate || '').trim().slice(0, 10);
+    const endDate = String(opts.endDate || '').trim().slice(0, 10);
+    const parts = [];
+    const params = [];
+    if (status === 'success') {
+        parts.push(`LOWER(TRIM(COALESCE(status, ''))) = 'success'`);
+    } else if (status === 'other' || status === 'not_success' || status === 'non_success') {
+        parts.push(`LOWER(TRIM(COALESCE(status, ''))) <> 'success'`);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+        params.push(startDate);
+        parts.push(`report_date >= $${params.length}::date`);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+        params.push(endDate);
+        parts.push(`report_date <= $${params.length}::date`);
+    }
+    const where = parts.length ? `WHERE ${parts.join(' AND ')}` : '';
     await ensureItemReportTable();
+    const listParams = params.concat([limit, offset]);
+    const limitIdx = params.length + 1;
+    const offsetIdx = params.length + 2;
     const res = await pool.query(
         `
-        SELECT id, report_date, invoice_no, item_name, area, qty,
+        SELECT id, report_date::text AS report_date, invoice_no, item_name, area, qty,
                event_timestamp, payment_type, order_type, price, category, status,
                created_at, last_updated_at
         FROM public.item_report_lines
+        ${where}
         ORDER BY report_date DESC, invoice_no DESC, id DESC
-        LIMIT $1 OFFSET $2
+        LIMIT $${limitIdx} OFFSET $${offsetIdx}
         `,
-        [limit, offset]
+        listParams
     );
-    const countRes = await pool.query('SELECT COUNT(*)::int AS total FROM public.item_report_lines');
-    return { rows: res.rows, total: countRes.rows[0].total };
+    const dateWhere = [];
+    const dateParams = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+        dateParams.push(startDate);
+        dateWhere.push(`report_date >= $${dateParams.length}::date`);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+        dateParams.push(endDate);
+        dateWhere.push(`report_date <= $${dateParams.length}::date`);
+    }
+    const dw = dateWhere.length ? `WHERE ${dateWhere.join(' AND ')}` : '';
+    const dwAnd = dateWhere.length ? ` AND ${dateWhere.join(' AND ')}` : '';
+    const countRes = await pool.query(
+        `SELECT
+            (SELECT COUNT(*)::int FROM public.item_report_lines ${dw}) AS total,
+            (SELECT COUNT(*)::int FROM public.item_report_lines
+             WHERE LOWER(TRIM(COALESCE(status, ''))) = 'success'${dwAnd}) AS success_total,
+            (SELECT COUNT(*)::int FROM public.item_report_lines
+             WHERE LOWER(TRIM(COALESCE(status, ''))) <> 'success'${dwAnd}) AS other_total,
+            (SELECT COUNT(*)::int FROM public.item_report_staging) AS staging_total`,
+        dateParams
+    );
+    const counts = countRes.rows[0] || {};
+    const filteredTotal = status === 'success'
+        ? counts.success_total
+        : (status === 'other' || status === 'not_success' || status === 'non_success')
+            ? counts.other_total
+            : counts.total;
+    return {
+        rows: res.rows,
+        total: filteredTotal || 0,
+        all_total: counts.total || 0,
+        success_total: counts.success_total || 0,
+        other_total: counts.other_total || 0,
+        staging_total: counts.staging_total || 0,
+        startDate: startDate || null,
+        endDate: endDate || null
+    };
 }
 
 /** Rack/storage per pg_no from raw_materials_storage (scoop-ScoopConfig Rack). */
@@ -2106,6 +2195,7 @@ module.exports = {
     upsertRawMaterialsCostFromOrders,
     upsertDishCostFromStaging,
     waitForDb,
+    applyAppRoles: () => applyAppRoles((sql) => pool.query(sql)),
     runSeedData,
     getDbInfo,
     checkDbConnection,

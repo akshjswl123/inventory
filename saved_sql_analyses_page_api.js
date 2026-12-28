@@ -4,10 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 const { runQuery } = require('./dbqueries');
+const { withAppRoleEnsure } = require('./appRoleSql');
 
-const ENSURE_SQL = fs.readFileSync(
-    path.join(__dirname, 'scripts', '46_saved_sql_analyses.sql'),
-    'utf8'
+const ENSURE_SQL = withAppRoleEnsure(
+    fs.readFileSync(
+        path.join(__dirname, 'scripts', '46_saved_sql_analyses.sql'),
+        'utf8'
+    ),
+    'saved_sql_analyses'
 );
 
 let pagePool;
