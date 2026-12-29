@@ -17,9 +17,6 @@ CREATE TABLE IF NOT EXISTS public.petpooja_executive_summary
     CONSTRAINT petpooja_executive_summary_pkey PRIMARY KEY (id)
 ) TABLESPACE pg_default;
 
-ALTER TABLE IF EXISTS public.petpooja_executive_summary OWNER TO poc;
-GRANT ALL ON TABLE public.petpooja_executive_summary TO poc;
-
 CREATE UNIQUE INDEX IF NOT EXISTS petpooja_executive_summary_line_key
     ON public.petpooja_executive_summary (
         period_start,

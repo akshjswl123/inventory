@@ -69,6 +69,10 @@ services:
     image: docker.io/node:20-alpine
     container_name: poc_app
     restart: unless-stopped
+    # Host/ISP DNS often NXDOMAIN/REFUSED for *.aws.neon.tech; Neon console still loads via Cloudflare.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     working_dir: /app
     volumes:
       - ./server.js:/app/server.js:ro
@@ -76,6 +80,8 @@ services:
       - ./material_consumption.html:/app/material_consumption.html:ro
       - ./material_consumption.js:/app/material_consumption.js:ro
       - ./material_consumption_page_api.js:/app/material_consumption_page_api.js:ro
+      - ./mobile_inventory.html:/app/mobile_inventory.html:ro
+      - ./mobile_inventory.js:/app/mobile_inventory.js:ro
       - ./appRoleSql.js:/app/appRoleSql.js:ro
       - ./pgPoolConfig.js:/app/pgPoolConfig.js:ro
       - ./package.json:/app/package.json:ro
@@ -206,6 +212,9 @@ services:
     image: inventory-postgres-mcp:local
     container_name: postgres-mcp
     restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     environment:
       POSTGRES_DSN: ${POSTGRES_DSN:-postgresql://mcp_reader:${MCP_READER_PASSWORD:-McpReadOnly_ChangeMe2026}@db:5432/poc}
       PG_MCP_TRANSPORT: http

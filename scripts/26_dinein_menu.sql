@@ -28,9 +28,6 @@ ALTER TABLE public.dinein_menu
 ALTER TABLE public.dinein_menu
     ADD COLUMN IF NOT EXISTS online_display_name text;
 
-ALTER TABLE IF EXISTS public.dinein_menu OWNER TO poc;
-GRANT ALL ON TABLE public.dinein_menu TO poc;
-
 DROP TRIGGER IF EXISTS dinein_menu_touch_last_updated_at ON public.dinein_menu;
 CREATE TRIGGER dinein_menu_touch_last_updated_at
     BEFORE UPDATE ON public.dinein_menu

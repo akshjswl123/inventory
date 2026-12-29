@@ -15,9 +15,6 @@ CREATE TABLE IF NOT EXISTS public.petpooja_expenses
     CONSTRAINT petpooja_expenses_pkey PRIMARY KEY (id)
 ) TABLESPACE pg_default;
 
-ALTER TABLE IF EXISTS public.petpooja_expenses OWNER TO poc;
-GRANT ALL ON TABLE public.petpooja_expenses TO poc;
-
 -- Same calendar day + reason can repeat (e.g. two Groceries); amount + explanation distinguish lines.
 CREATE UNIQUE INDEX IF NOT EXISTS petpooja_expenses_line_key
     ON public.petpooja_expenses (expense_date, reason, amount_inr, explanation);

@@ -13,9 +13,6 @@ CREATE TABLE IF NOT EXISTS public.saved_sql_analyses
     CONSTRAINT saved_sql_analyses_name_key UNIQUE (analysis_name)
 ) TABLESPACE pg_default;
 
-ALTER TABLE IF EXISTS public.saved_sql_analyses OWNER TO poc;
-GRANT ALL ON TABLE public.saved_sql_analyses TO poc;
-
 DROP TRIGGER IF EXISTS saved_sql_analyses_touch_last_updated_at ON public.saved_sql_analyses;
 CREATE TRIGGER saved_sql_analyses_touch_last_updated_at
     BEFORE UPDATE ON public.saved_sql_analyses

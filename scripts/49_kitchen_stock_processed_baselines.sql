@@ -19,9 +19,6 @@ CREATE TABLE IF NOT EXISTS public.kitchen_stock_processed_baselines
         CHECK (LOWER(TRIM(status)) IN ('active', 'retired'))
 ) TABLESPACE pg_default;
 
-ALTER TABLE IF EXISTS public.kitchen_stock_processed_baselines OWNER TO poc;
-GRANT ALL ON TABLE public.kitchen_stock_processed_baselines TO poc;
-
 CREATE UNIQUE INDEX IF NOT EXISTS kitchen_stock_processed_baselines_one_active_per_dish
     ON public.kitchen_stock_processed_baselines (TRIM(dish_code))
     WHERE LOWER(TRIM(status)) = 'active';
